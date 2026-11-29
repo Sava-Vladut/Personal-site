@@ -52,6 +52,17 @@ export function Training({ query }: { id: string; query: URLSearchParams }) {
   // a workout to open from the start: a tap on one of the Workout page's recent ones
   const [openW, setOpenW] = useState<string | null>(() => query.get('w'));
   const [openM, setOpenM] = useState<string | null>(null);
+  // a workout opened from an exercise's sheet (or the other way round) while its own sheet is already open, under it:
+  // that sheet opens again, over the other, so the newest is on top and Back closes it first
+  const [again, setAgain] = useState({ w: 0, m: 0 });
+  const showWorkout = (id: string) => {
+    if (openW) setAgain((a) => ({ ...a, w: a.w + 1 }));
+    setOpenW(id);
+  };
+  const showMove = (id: string) => {
+    if (openM) setAgain((a) => ({ ...a, m: a.m + 1 }));
+    setOpenM(id);
+  };
   const tab = (TAB_IDS.includes(query.get('tab') as Tab) ? query.get('tab') : lastTab) as Tab;
   const today = todayKey();
 
@@ -144,8 +155,8 @@ export function Training({ query }: { id: string; query: URLSearchParams }) {
         )}
       </div>
 
-      <ExerciseSheet m={openMove} onClose={() => setOpenM(null)} onWorkout={setOpenW} />
-      <WorkoutSheet d={openWorkout} records={openW ? records.get(openW) ?? 0 : 0} onClose={() => setOpenW(null)} onMove={setOpenM} />
+      <ExerciseSheet key={'m' + again.m} m={openMove} onClose={() => setOpenM(null)} onWorkout={showWorkout} />
+      <WorkoutSheet key={'w' + again.w} d={openWorkout} records={openW ? records.get(openW) ?? 0 : 0} onClose={() => setOpenW(null)} onMove={showMove} />
     </div>
   );
 }

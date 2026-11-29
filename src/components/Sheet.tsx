@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { pushBack } from '../lib/router';
 import { Icon } from './icons';
 import { Unfold } from './Unfold';
@@ -33,6 +33,9 @@ interface Props {
 }
 
 let openSheets = 0;
+/** Sheets open now, and how many opened since none were: each one opens over the ones before it, wherever it sits in the page. */
+let piled = 0;
+let stacked = 0;
 
 /** Bottom sheet on phones, centred dialog on wide screens. The back button closes it. */
 export function Sheet({ open, onClose, title, children, footer, tall, label, class: extra }: Props) {
@@ -43,6 +46,15 @@ export function Sheet({ open, onClose, title, children, footer, tall, label, cla
   const panel = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const exitMs = useRef(180);
+  // its place in the pile: a sheet opened from another (an exercise from a workout) goes over it, not behind; kept
+  // under menus and tooltips (z-index 70 and up)
+  const [layer, setLayer] = useState(0);
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (piled++ === 0) stacked = 0;
+    setLayer(Math.min(9, stacked++));
+    return () => void piled--;
+  }, [open]);
 
   useEffect(() => {
     if (open) {
@@ -90,7 +102,7 @@ export function Sheet({ open, onClose, title, children, footer, tall, label, cla
 
   if (!mounted) return null;
   return (
-    <div class={`sheet-wrap${closing ? ' closing' : ''}`} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
+    <div class={`sheet-wrap${closing ? ' closing' : ''}`} style={layer ? { zIndex: 60 + layer } : undefined} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
       <div ref={backdrop} class="sheet-backdrop" onClick={onClose} />
       <div
         ref={panel}

@@ -90,6 +90,7 @@ test('closing a nested sheet retains the parent scroll lock and cancels pending 
     'preact/hooks': {
       useRef: current => ({ current }), useState: value => [value, () => {}],
       useEffect: fn => effects.push(fn),
+      useLayoutEffect: () => {}, // its layer in the pile of sheets: not what's tested here
     },
     'preact/jsx-runtime': { jsx, jsxs: jsx },
     '../lib/router': { pushBack: () => () => {} },

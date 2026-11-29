@@ -424,5 +424,21 @@ test('Insights: this week against your usual, the bars in History, an exerciseâ€
   await ex.click('.tr-session');
   await ex.wait(200);
   assert.ok(ex.$$('.sheet').length >= 2, 'a bar opens its workout');
+  // the sheet opened last is on top, wherever it sits in the page
+  const wrapOf = (p, sel) => p.$(sel)?.closest('.sheet-wrap');
+  const top = (p) => p.$$('.sheet-wrap').sort((a, b) => Number(a.style.zIndex || 60) - Number(b.style.zIndex || 60)).at(-1);
+  assert.equal(top(ex), wrapOf(ex, '.tr-items'), 'the workout opens over the exercise it came from');
+  // the other way: a workout from History, then one of its exercises, over it
+  const h = await open('training:history', { width: 375 });
+  await h.click('.tr-row');
+  await h.wait(200);
+  await h.click('.tr-item-head');
+  await h.wait(200);
+  assert.equal(h.$$('.sheet').length, 2);
+  assert.equal(top(h), wrapOf(h, '.tr-ex-sheet'), 'the exercise opens over the workout, not behind it');
+  // and back to a workout from that exercise: it comes over it again
+  await h.click('.tr-session');
+  await h.wait(200);
+  assert.equal(top(h), wrapOf(h, '.tr-items'), 'a workout opened from the exercise comes back on top');
 });
 

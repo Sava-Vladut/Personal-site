@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.213.2',
+    date: '2026-11-29',
+    changes: [
+      'A sheet opened from another one now opens on top of it, everywhere: an exercise opened from a workout in Insights no longer hides behind it.',
+      'Going back and forth between a workout and its exercises in Insights brings the one you just opened to the front, and Back closes it first.',
+    ],
+  },
+  {
     version: '1.213.1',
     date: '2026-11-29',
     changes: [
