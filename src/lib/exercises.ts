@@ -55,7 +55,8 @@ export async function stepsOf(id: string): Promise<string[]> {
   return (await steps)[id] ?? [];
 }
 
-const CDN = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/';
+// GitHub's raw files: jsDelivr refuses this repo (over its 50 MB package limit) for any picture it hasn't cached yet
+const CDN = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 /** A picture of an exercise from the database: 0 is the start of the move, 1 the end. */
 export const imageOf = (m: Pick<Move, 'id' | 'img'>, n = 0) => (m.img > n ? `${CDN}${encodeURIComponent(m.id)}/${n}.jpg` : null);
 

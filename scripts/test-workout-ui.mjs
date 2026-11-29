@@ -65,6 +65,7 @@ async function bundle() {
           export { Training } from '${root}src/views/Training.tsx';
           export * as power from '${root}src/components/power.tsx';
           export * as store from '${root}src/lib/store.ts';
+          export { planMinutes, minutesOf } from '${root}src/components/workout/shared.tsx';
           export { h, render } from 'preact';
           export { act } from 'preact/test-utils';`;
       },
@@ -371,6 +372,24 @@ test('the home screen: the week in the sky, up next with its gauge, plans with t
   const days = trained.map((li) => Number(/: ([\d.,]+) ⚡/.exec(li.title)[1].replace(',', '')));
   const sum = days.reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(Number(p.$('.wo-wk-power .pw-roll').textContent.replace(',', '')) - sum) <= trained.length, 'this week’s power rolls up to what it is');
+});
+
+test('a plan’s time: last time’s, up to its last ticked set, not hours it was left open', async () => {
+  const x = (await open('home')).window.SM;
+  const move = { id: 'Pushups', name: 'Pushups', kind: 'body', equip: 'body', muscles: ['chest'] };
+  const plan = { items: [{ move, rest: 60, sets: Array.from({ length: 7 }, () => ({ done: false, reps: 10 })) }] };
+  const guess = x.minutesOf(plan.items);
+  const start = 1_000_000;
+  const min = 60_000;
+  const done = (at) => ({ ...plan, items: [{ ...plan.items[0], sets: [{ done: true, reps: 10, at }] }] });
+  // a real workout: as long as it took
+  assert.equal(x.planMinutes(plan, { ...plan, start, end: start + 18 * min }), 18);
+  // timed sets: up to the last one ticked, not the two hours it stayed open after
+  assert.equal(x.planMinutes(plan, { ...done(start + 20 * min), start, end: start + 127 * min }), 20);
+  // left running with no timed sets: the estimate
+  assert.equal(x.planMinutes(plan, { ...plan, start, end: start + 127 * min }), guess);
+  // a quick try: the estimate
+  assert.equal(x.planMinutes(plan, { ...plan, start, end: start + 2 * min }), guess);
 });
 
 test('a plan: a gauge of what it asks for, and scrubbers without ticks', async () => {

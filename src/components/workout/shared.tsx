@@ -360,10 +360,17 @@ export function minutesOf(items: Item[]) {
   return Math.max(5, Math.round(s / 300) * 5);
 }
 
-/** How long a plan takes: as long as it took last time (when that was a real workout, not a quick try), or the estimate. */
+/**
+ * How long a plan takes: as long as it took last time, up to its last ticked set when they're timed (not the time it
+ * was left open after), or the estimate when last time was a quick try or more than twice the estimate (left running).
+ */
 export function planMinutes(r: Pick<Routine, 'items'>, last?: Workout) {
-  const took = last?.end ? Math.round((last.end - last.start) / 60_000) : 0;
-  return took >= 5 ? took : minutesOf(r.items);
+  const guess = minutesOf(r.items);
+  if (!last?.end) return guess;
+  const ticks = last.items.flatMap((it) => it.sets.map((s) => (s.done && s.at ? s.at : 0)));
+  const end = Math.min(last.end, Math.max(0, ...ticks) || last.end);
+  const took = Math.round((end - last.start) / 60_000);
+  return took < 5 || (guess > 0 && took > guess * 2) ? guess : took;
 }
 
 /**

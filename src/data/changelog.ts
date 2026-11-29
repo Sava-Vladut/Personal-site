@@ -11,6 +11,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.213.1',
+    date: '2026-11-29',
+    changes: [
+      'Exercise pictures load again: they come straight from GitHub, as the old picture host refused the ones it hadn’t kept.',
+      'A picture that can’t load shows the exercise’s icon instead of a broken image.',
+      'A plan’s time no longer counts hours a workout was left open: it goes up to the last set ticked off, or back to the estimate.',
+    ],
+  },
+  {
     version: '1.213.0',
     date: '2026-11-28',
     changes: [
