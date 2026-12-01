@@ -372,7 +372,7 @@ test('adding exercises: a picture opens the quick look, which adds it', async ()
     await p.click('.wo-live-empty .btn-primary');
     // on a computer the body and the tiles stand beside the list
     assert.equal(!!p.$('.wo-pick-side .mp-fig'), width >= 1024);
-    assert.equal(!!p.$('.wo-pick-side .eq'), width >= 1024);
+    assert.equal(!!p.$('.wo-pick-side .eq-grid'), width >= 1024);
     const name = p.$('.wo-pick-name').textContent;
     await p.click('.wo-pick-pic');
     assert.ok(p.$('.wo-peek'), 'the quick look opens');
