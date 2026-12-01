@@ -200,7 +200,7 @@ export function Picker({ open, onClose, onPick, single }: { open: boolean; onClo
             <aside class="wo-pick-side" aria-label={t('Filters')}>
               <section>
                 <h3 class="section-title"><Icon name="body-scan" size={16} />{t('Muscles')}</h3>
-                {musclePicker(300)}
+                {musclePicker(280)}
               </section>
               <section>
                 <h3 class="section-title"><Icon name="barbell" size={16} />{t('Equipment')}</h3>

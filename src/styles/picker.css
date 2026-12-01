@@ -47,22 +47,30 @@
 @media (min-width: 1024px) {
   .sheet.tall.wo-pick-sheet { max-width: min(1040px, 100%); height: min(860px, calc(100dvh - 48px)); max-height: min(860px, calc(100dvh - 48px)); }
   .wo-pick-sheet .sheet-head { padding: 16px 16px 12px 28px; border-bottom: 1px solid var(--line); }
-  .wo-pick-sheet .sheet-body { padding: 0 28px 0 0; }
-  .wo-pick { grid-template-columns: 340px minmax(0, 1fr); column-gap: 28px; align-items: start; }
-  .wo-pick-side {
-    position: sticky; top: 0; display: grid; gap: 22px; align-content: start; padding: 20px 20px 24px 24px;
-    max-height: calc(min(860px, 100dvh - 48px) - 64px); overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--line);
+  /* the sheet itself doesn't scroll: each column scrolls on its own, with a slim bar that only darkens under the
+     pointer, and the list keeps room for its bar so nothing shifts when it appears */
+  .wo-pick-sheet .sheet-body { display: flex; padding: 0; overflow: hidden; }
+  .wo-pick { flex: 1; min-height: 0; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .wo-pick-side, .wo-pick-col {
+    min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: transparent transparent;
   }
-  .wo-pick-col { padding: 20px 0 24px; }
+  .wo-pick-side:hover, .wo-pick-col:hover { scrollbar-color: color-mix(in oklab, var(--ink) 22%, transparent) transparent; }
+  .wo-pick-side {
+    display: grid; gap: 22px; align-content: start; padding: 20px 24px 24px 28px; border-right: 1px solid var(--line);
+  }
+  .wo-pick-col { padding: 20px 28px 24px; scrollbar-gutter: stable; }
   .wo-pick-side .eq { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wo-pick-side .eq-tile { padding: 8px 4px 7px; }
+  .wo-pick-side .eq-art { width: 36px; height: 36px; }
 }
 
 /* ---------- the body ---------- */
 
 .mp { display: grid; gap: 12px; }
 .mp-figs { display: flex; justify-content: center; gap: 4px; }
-.mp-side { margin: 0; display: grid; justify-items: center; gap: 4px; }
-.mp-fig { display: block; overflow: visible; touch-action: manipulation; }
+.mp-side { min-width: 0; margin: 0; display: grid; justify-items: center; gap: 4px; }
+.mp-fig { display: block; max-width: 100%; height: auto; overflow: visible; touch-action: manipulation; }
 .mp-cap { font-size: var(--text-s); color: var(--ink-3); line-height: 1; }
 
 .mp-body { fill: color-mix(in oklab, var(--ink) 7%, var(--surface)); stroke: color-mix(in oklab, var(--ink) 22%, transparent); stroke-width: 0.7; }

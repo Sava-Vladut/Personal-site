@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.214.1',
+    date: '2026-12-01',
+    changes: [
+      'Adding exercises on a computer: the body and the list now scroll on their own, with slim scrollbars that only show when you point at them.',
+      'The body fits its column, so there’s no sideways scrollbar any more.',
+    ],
+  },
+  {
     version: '1.214.0',
     date: '2026-12-01',
     changes: [
