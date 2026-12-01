@@ -193,12 +193,12 @@ function baseScore(m: Move, d: Doc, used: number) {
   return score;
 }
 
-export interface Filter { q?: string; muscle?: Muscle | null; equip?: readonly Equip[] | null }
+export interface Filter { q?: string; muscles?: readonly Muscle[] | null; equip?: readonly Equip[] | null }
 
 /**
  * The exercises that match, best first: every word typed found in its name, another name, its muscles or equipment;
- * the muscle it mainly works; and what it's done with (any of `equip`, none for all). With nothing typed, the ones
- * you've done come first, then the most common.
+ * the muscles it mainly works (any of `muscles`, none for all); and what it's done with (any of `equip`, none for all).
+ * With nothing typed, the ones you've done come first, then the most common.
  */
 export function searchExercises(list: Move[], f: Filter, used: Map<string, number> = new Map()) {
   const terms = tokens(f.q ?? '');
@@ -206,7 +206,7 @@ export function searchExercises(list: Move[], f: Filter, used: Map<string, numbe
   const pass = (loose: boolean) => {
     const out: { m: Move; score: number; len: number }[] = [];
     for (const m of list) {
-      if (f.muscle && !m.muscles.includes(f.muscle)) continue;
+      if (f.muscles?.length && !m.muscles.some((x) => f.muscles!.includes(x))) continue;
       if (equip && !equip.has(m.equip)) continue;
       const d = docOf(m);
       const match = terms.length ? matchScore(d, terms, loose) : 0;

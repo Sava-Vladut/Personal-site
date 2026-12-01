@@ -11,10 +11,37 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.214.3',
+    date: '2026-12-01',
+    changes: [
+      'The new exercise picker is back: the muscle body, equipment tiles, playing pictures and quick look.',
+    ],
+  },
+  {
     version: '1.214.2',
     date: '2026-12-01',
     changes: [
       'Adding exercises is back to the earlier picker: the muscle body, equipment tiles and quick look are gone for now.',
+    ],
+  },
+  {
+    version: '1.214.1',
+    date: '2026-12-01',
+    changes: [
+      'Adding exercises on a computer: the body and the list now scroll on their own, with slim scrollbars that only show when you point at them.',
+      'The body fits its column, so there’s no sideways scrollbar any more.',
+    ],
+  },
+  {
+    version: '1.214.0',
+    date: '2026-12-01',
+    changes: [
+      'Adding exercises: tap the muscles you want to work on a detailed body, seen from the front and the back. Pick as many as you like.',
+      'Each muscle says how many exercises it has, and the ones you picked show as chips you can tap away.',
+      'Equipment is now a set of tiles with drawn pictures and a count of exercises for each.',
+      'Exercise pictures in the list are bigger and play the move when you point at them.',
+      'Tap an exercise’s picture to see it big, playing, with what it works, and add it from there.',
+      'On a computer, the body and the equipment stay beside the list.',
     ],
   },
   {

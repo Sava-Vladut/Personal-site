@@ -49,6 +49,14 @@ test('equipment: any of several, or none for all', () => {
   assert.equal(names('squat', { equip: [] }).length, names('squat').length);
 });
 
+test('muscles: any of several, or none for all', () => {
+  const chest = x.searchExercises(list, { muscles: ['chest'] });
+  const both = x.searchExercises(list, { muscles: ['chest', 'calves'] });
+  assert.ok(chest.length > 10 && chest.every((m) => m.muscles.includes('chest')));
+  assert.ok(both.length > chest.length && both.every((m) => m.muscles.includes('chest') || m.muscles.includes('calves')));
+  assert.equal(x.searchExercises(list, { muscles: [] }).length, list.length);
+});
+
 test('a typo is forgiven when nothing matches', () => {
   assert.equal(names('squta')[0], 'Barbell Squat');
   assert.equal(names('dumbell press')[0], 'Dumbbell Bench Press');
