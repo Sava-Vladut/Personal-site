@@ -13,8 +13,9 @@
 // - Holds (a plank, a wall sit, a hang): counted like body moves, a rep for every 3 seconds held.
 // - Cardio and stretching: by effort over time, METs × body weight × minutes ÷ 30, so half an hour's run at 75 kg
 //   (about 9.8 METs) is about 735 ⚡, about what a solid hour of lifting comes to.
-// Every set ticked off counts, more or less for its form: short rests, reps in the growth range, beating last time and
-// variety earn more, the same muscle over and over and long breaks less (see "form" further down).
+// Every set ticked off counts, more or less for its form: short rests, reps in the growth range, beating last time, new
+// bests, balance, a weekly streak and variety earn more, the same muscle over and over and long breaks less, and warm-up
+// or token sets earn nothing extra (see "form" further down).
 // A workout keeps the body weight it was done at, so weighing in later never changes the past.
 
 /** The muscles the exercise database names, front to back, top to bottom. */
@@ -77,6 +78,8 @@ export interface WSet {
   at?: number;           // a workout's set: when it was ticked off (ms), so the rest before it can be timed
   beat?: number;         // a workout's set: what last time's same set scored (setScore), to see it beaten; 0 for none
   boost?: number;        // a workout's set: what its form made of its power (see "form" below), 1 or missing for nothing
+  top?: number;          // a workout's set: the exercise's best ever before (recordScore), to see a new best
+  most?: number;         // a workout's set: the most weight × reps the exercise ever moved in one workout before
 }
 
 /** An exercise in a plan or a workout, and its sets. */
@@ -114,10 +117,24 @@ export interface Workout {
   /** Hours since each muscle was last trained (2+ sets as its main muscle), as it was when the workout started, for the
    *  ones trained in the 7 days before. Missing on workouts from before form counted. */
   since?: Partial<Record<Muscle, number>>;
+  /** Weeks in a row, up to this one, with two or more real workouts on different days, as it was when the workout started. */
+  streak?: number;
+  /** The parts of the body that got under half their share of your sets over the two weeks before it started. */
+  behind?: Region[];
   note: string;
   created: number;
   updated: number;
 }
+
+/** The parts of the body, for balance: what each main muscle belongs to (the neck to none). */
+export const REGIONS = ['push', 'pull', 'legs', 'core'] as const;
+export type Region = (typeof REGIONS)[number];
+export const REGION_OF: Partial<Record<Muscle, Region>> = {
+  chest: 'push', shoulders: 'push', triceps: 'push',
+  lats: 'pull', 'middle back': 'pull', traps: 'pull', biceps: 'pull', forearms: 'pull',
+  quadriceps: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs', adductors: 'legs', abductors: 'legs',
+  abdominals: 'core', 'lower back': 'core',
+};
 
 /** Your body weight on a day. */
 export interface WeighIn { id: string; day: string; kg: number; created: number; updated: number }
@@ -220,7 +237,7 @@ export const setVolume = (m: Pick<Snap, 'kind' | 'share'>, s: WSet, bw: number, 
 
 /** A set as one still to do: not ticked, and nothing kept of when it was or what its form earned. */
 export function undone(s: WSet): WSet {
-  const { at: _a, beat: _b, boost: _x, ...rest } = s;
+  const { at: _a, beat: _b, boost: _x, top: _t, most: _m, ...rest } = s;
   return { ...rest, done: false };
 }
 
@@ -255,10 +272,20 @@ export function weightOn(list: WeighIn[], day: string) {
 //   and keep the workout dense; past 8 minutes the muscle has cooled off. Sets ticked off together aren't timed.
 // - Reps in the growth range, 6 to 15, earn 10%. 1 to 3 reps lose 10% (heavy singles build strength more than size and
 //   are the riskiest), more than 30 lose some (that's endurance: add weight or a harder version).
-// - Beating last time's same set (more weight, more reps, or longer) earns 15%: progressive overload.
+// - Beating the same set (more weight, more reps, or longer) the best of the last three times earns 15%: progressive
+//   overload. The best of three, so one easy workout can't set up easy wins after it.
+// - New best: the exercise's heaviest single (estimated from weight and reps), most reps or longest hold ever earns
+//   20%, once an exercise a workout.
+// - Most work yet: the set that takes an exercise's weight × reps past its best workout earns 15%, once.
 // - Variety: the same main muscle again and again loses more with each set past four in a row (switch muscle and it
 //   starts over), and past ten sets of one muscle in a workout the rest count half: a session can't use more.
-// - Recovery: a muscle not trained in a week earns 10%, one trained in the last 48 hours loses 15%.
+// - Recovery: a muscle not trained in a week earns 10% on its first six sets, one trained in the last 48 hours loses 15%.
+// - Balance: a part of the body (push, pull, legs, core) that had under half its share of your sets over the two weeks
+//   before earns 10% on its first six sets.
+// - Streak: two or more real workouts on different days a week, weeks in a row: 2% a week, up to 8%.
+// Only real sets earn: a warm-up or token set (under 60% of what you usually do on the exercise, under 5% of the
+// biggest set of the workout so far, or under 2 ⚡) earns no bonus and doesn't restart the rest clock, though it still
+// pays its cuts.
 // A set's form is all of these multiplied, kept between ×0.4 and ×1.5, and stored on it (`boost`) when it changes, so
 // every place that counts power counts it the same. Cardio and stretching keep their bare power.
 
@@ -267,13 +294,26 @@ export const FORM_MIN = 0.4;
 export const FORM_MAX = 1.5;
 /** Hours back that a muscle's last training is remembered when a workout starts: a week. */
 export const SINCE_HOURS = 168;
+/** A real set does at least this share of the exercise's usual (last times' same set, or its best yet today)… */
+export const EFFORT_SHARE = 0.6;
+/** …and has at least this share of the power of the workout's biggest set so far… */
+export const POWER_FLOOR = 0.05;
+/** …and at least this much power, ⚡ (20 kg lifted once all told), for a first set with nothing to go by. */
+export const POWER_MIN = 2;
+/** Sets of a muscle that can earn "fresh", and of a part of the body that can earn "behind", in a workout. */
+export const FRESH_SETS = 6;
+export const BEHIND_SETS = 6;
 
 /** Why a set's form went up or down. */
-export type FormWhy = 'rest' | 'quick' | 'long' | 'cold' | 'range' | 'heavy' | 'light' | 'beat' | 'row' | 'cap' | 'fresh' | 'sore';
-/** One reason, what it multiplies the set's power by and (in a row, past the cap) how many sets it's been. */
+export type FormWhy = 'rest' | 'quick' | 'long' | 'cold' | 'range' | 'heavy' | 'light' | 'beat' | 'row' | 'cap' | 'fresh' | 'sore'
+  | 'record' | 'most' | 'streak' | 'behind';
+/** One reason, what it multiplies the set's power by and (in a row, past the cap, a streak) how many sets or weeks it's been. */
 export interface FormHit { why: FormWhy; f: number; n?: number }
-/** One done set's form: where it is, when it was ticked, everything that touched it and what they come to. */
-export interface SetForm { i: number; k: number; at: number; f: number; hits: FormHit[]; raw: number }
+/**
+ * One done set's form: where it is, when it was ticked, everything that touched it and what they come to, and whether it
+ * was a real set (one that can earn, and that the next set's rest is timed from).
+ */
+export interface SetForm { i: number; k: number; at: number; f: number; hits: FormHit[]; raw: number; ok: boolean }
 
 /** What counts as "the same kind of exercise" for variety: its main muscle (or the exercise, with none). Cardio and stretching don't count. */
 export const formGroup = (m: Pick<Snap, 'kind' | 'cat' | 'muscles' | 'id'>): string | null =>
@@ -286,6 +326,10 @@ export function setScore(m: Pick<Snap, 'kind'>, s: Pick<WSet, 'kg' | 'reps' | 's
   if (m.kind === 'time') return Math.max(0, s.secs ?? 0);
   return 0;
 }
+
+/** A set as a best ever: a lift's estimated one-rep max (from 1 to 12 reps, so endless light reps don't count), reps, or seconds held. */
+export const recordScore = (m: Pick<Snap, 'kind'>, s: Pick<WSet, 'kg' | 'reps' | 'secs'>) =>
+  m.kind === 'weight' ? oneRepMax(s.kg ?? 0, s.reps ?? 0) : setScore(m, s);
 
 const HEAVY_MUSCLES: readonly string[] = ['quadriceps', 'hamstrings', 'glutes', 'lower back', 'middle back', 'lats'];
 /** How long a set itself took, seconds: a hold or cardio its time, a set of reps not counted. */
@@ -329,6 +373,8 @@ function repsHit(m: Pick<Snap, 'kind'>, s: WSet): FormHit | null {
 export const rowCut = (n: number) => (n <= 4 ? 1 : Math.max(0.55, 1 - 0.15 * (n - 4)));
 /** Sets of one muscle a workout can use; past them each counts half. */
 export const MUSCLE_CAP = 10;
+/** What a streak of weeks adds to a real set: 2% a week from the second, up to 8%. */
+export const streakBoost = (weeks: number) => (weeks >= 2 ? 1 + 0.02 * Math.min(weeks, 4) : 1);
 
 /** A workout's done sets in the order they were ticked off (ones from before sets were timed keep the list's order, first). */
 function doneOrder(items: Item[]) {
@@ -338,24 +384,49 @@ function doneOrder(items: Item[]) {
 }
 
 /** Every done set's form, in the order they were done. */
-export function formOf(w: Pick<Workout, 'items' | 'bw' | 'since'>): SetForm[] {
+export function formOf(w: Pick<Workout, 'items' | 'bw' | 'since' | 'streak' | 'behind'>): SetForm[] {
   const out: SetForm[] = [];
-  const per = new Map<string, number>();
-  let run: string | null = null, row = 0;
-  let prev: { it: Item; s: WSet } | null = null;
+  const per = new Map<string, number>();       // sets of each muscle
+  const fresh = new Map<string, number>();     // real sets of each muscle
+  const behind = new Map<Region, number>();    // real sets of each part of the body
+  const best = new Map<string, number>();      // each exercise's best score so far today
+  const vol = new Map<string, number>();       // each exercise's real weight × reps so far today
+  const once = new Set<string>();              // "record:id", "most:id": earned already today
+  let run: string | null = null, row = 0, top = 0;
+  let prev: { it: Item; s: WSet } | null = null; // the last real set, that rest is timed from
   for (const { i, k, at } of doneOrder(w.items)) {
     const it = w.items[i], s = it.sets[k], m = it.move;
     const g = formGroup(m);
+    const raw = setPower(m, { ...s, boost: 1 }, w.bw, it.pair);
     const hits: FormHit[] = [];
-    // rest: from ticking off the set before to starting this one (ticked once it's done, so a hold's own time comes off)
-    if (g !== null && prev && s.at && prev.s.at) {
-      const h = restHit((s.at - prev.s.at) / 1000 - workSecs(m, s), restExtra(prev.it.move, m));
-      if (h) hits.push(h);
-    }
-    if (g !== null) {
+    let ok: boolean;
+    if (g === null) ok = workSecs(m, s) >= 120; // cardio and stretching: a couple of minutes is real, and times the next rest
+    else {
+      const score = setScore(m, s);
+      const usual = Math.max(s.beat ?? 0, best.get(m.id) ?? 0);
+      ok = score > 0 && score >= EFFORT_SHARE * usual && raw >= Math.max(POWER_MIN, POWER_FLOOR * top);
+      best.set(m.id, Math.max(best.get(m.id) ?? 0, score));
+      top = Math.max(top, raw);
+      // rest: from ticking off the last real set to starting this one (ticked once it's done, so a hold's own time comes off)
+      if (ok && prev && s.at && prev.s.at) {
+        const h = restHit((s.at - prev.s.at) / 1000 - workSecs(m, s), restExtra(prev.it.move, m));
+        if (h) hits.push(h);
+      }
       const reps = repsHit(m, s);
-      if (reps) hits.push(reps);
-      if (s.beat && setScore(m, s) > s.beat + 1e-9) hits.push({ why: 'beat', f: 1.15 });
+      if (reps && (ok || reps.f < 1)) hits.push(reps);
+      if (ok && s.beat && score > s.beat + 1e-9) hits.push({ why: 'beat', f: 1.15 });
+      if (ok && s.top && !once.has(`record:${m.id}`) && recordScore(m, s) > s.top + 1e-9) {
+        once.add(`record:${m.id}`);
+        hits.push({ why: 'record', f: 1.2 });
+      }
+      if (ok) {
+        const v = (vol.get(m.id) ?? 0) + setVolume(m, s, w.bw, it.pair);
+        vol.set(m.id, v);
+        if (s.most && !once.has(`most:${m.id}`) && v > s.most + 1e-9) {
+          once.add(`most:${m.id}`);
+          hits.push({ why: 'most', f: 1.15 });
+        }
+      }
       row = g === run ? row + 1 : 1;
       run = g;
       if (row > 4) hits.push({ why: 'row', f: rowCut(row), n: row });
@@ -364,34 +435,75 @@ export function formOf(w: Pick<Workout, 'items' | 'bw' | 'since'>): SetForm[] {
       if (n > MUSCLE_CAP) hits.push({ why: 'cap', f: 0.5, n });
       if (w.since && (MUSCLES as readonly string[]).includes(g)) {
         const h = w.since[g as Muscle];
-        if (h === undefined) hits.push({ why: 'fresh', f: 1.1 });
-        else if (h < 48) hits.push({ why: 'sore', f: 0.85 });
+        if (h === undefined) {
+          const f = (fresh.get(g) ?? 0) + (ok ? 1 : 0);
+          fresh.set(g, f);
+          if (ok && f <= FRESH_SETS) hits.push({ why: 'fresh', f: 1.1 });
+        } else if (h < 48) hits.push({ why: 'sore', f: 0.85 });
       }
-    } else run = null, row = 0;
+      const region = REGION_OF[g as Muscle];
+      if (ok && region && w.behind?.includes(region)) {
+        const b = (behind.get(region) ?? 0) + 1;
+        behind.set(region, b);
+        if (b <= BEHIND_SETS) hits.push({ why: 'behind', f: 1.1 });
+      }
+      if (ok && (w.streak ?? 0) >= 2) hits.push({ why: 'streak', f: streakBoost(w.streak!), n: w.streak });
+    }
+    if (g === null) run = null, row = 0;
     const f = Math.round(Math.min(FORM_MAX, Math.max(FORM_MIN, hits.reduce((a, h) => a * h.f, 1))) * 1000) / 1000;
-    out.push({ i, k, at, f, hits, raw: setPower(m, { ...s, boost: 1 }, w.bw, it.pair) });
-    prev = { it, s };
+    out.push({ i, k, at, f, hits, raw, ok });
+    if (ok) prev = { it, s };
+  }
+  return out;
+}
+
+/** What an exercise's past holds for form: last times' sets to beat, its best ever, and the most it ever moved in a workout. */
+export interface MoveHist {
+  beat: number[];   // the score to beat for each set: the best of the last three times' same set (or their last, past it)
+  top: number;      // its best ever (recordScore)
+  most: number;     // the most weight × reps in one workout
+}
+
+/** Each exercise's history, from the finished workouts (but `skip`, the one going on). */
+export function historyOf(workouts: Workout[], skip?: string): Map<string, MoveHist> {
+  const sessions = new Map<string, number[][]>();
+  const out = new Map<string, MoveHist>();
+  for (const w of [...workouts].sort((a, b) => b.start - a.start)) {
+    if (w.end === null || w.id === skip) continue;
+    for (const it of w.items) {
+      const done = it.sets.filter((s) => s.done);
+      if (!done.length) continue;
+      const h = out.get(it.move.id) ?? { beat: [], top: 0, most: 0 };
+      for (const s of done) h.top = Math.max(h.top, recordScore(it.move, s));
+      h.most = Math.max(h.most, done.reduce((a, s) => a + setVolume(it.move, s, w.bw, it.pair), 0));
+      out.set(it.move.id, h);
+      const list = sessions.get(it.move.id) ?? [];
+      if (list.length < 3) list.push(done.map((s) => setScore(it.move, s)));
+      sessions.set(it.move.id, list);
+    }
+  }
+  for (const [id, list] of sessions) {
+    const len = Math.max(...list.map((x) => x.length));
+    out.get(id)!.beat = [...Array(len)].map((_, k) => Math.max(...list.map((x) => x[Math.min(k, x.length - 1)])));
   }
   return out;
 }
 
 /**
- * A workout as it's saved while it goes on: a set just ticked off gets its time and what last time's same set scored
- * (from `ghosts`, the sets each exercise had last time), a set unticked loses them, and every done set's form is worked
- * out again.
+ * A workout as it's saved while it goes on: a set just ticked off gets its time and what it has to beat (from `hist`,
+ * each exercise's history), a set unticked loses them, and every done set's form is worked out again.
  */
-export function applyForm<T extends Pick<Workout, 'items' | 'bw' | 'since'>>(w: T, ghosts: Map<string, WSet[]>, now: number): T {
+export function applyForm<T extends Pick<Workout, 'items' | 'bw' | 'since' | 'streak' | 'behind'>>(w: T, hist: Map<string, MoveHist>, now: number): T {
   let items = w.items.map((it) => {
     let changed = false;
     const sets = it.sets.map((s, k) => {
       if (s.done && !s.at) {
         changed = true;
-        const ghost = ghosts.get(it.move.id);
-        const g = ghost?.[k] ?? ghost?.[ghost.length - 1];
-        const beat = g ? setScore(it.move, g) : 0;
-        return { ...s, at: now, ...(beat ? { beat } : {}) };
+        const h = hist.get(it.move.id);
+        const beat = h ? (h.beat[k] ?? h.beat[h.beat.length - 1] ?? 0) : 0;
+        return { ...s, at: now, ...(beat ? { beat } : {}), ...(h?.top ? { top: h.top } : {}), ...(h?.most ? { most: h.most } : {}) };
       }
-      if (!s.done && (s.at || s.beat || s.boost)) return (changed = true), undone(s);
+      if (!s.done && (s.at || s.beat || s.boost || s.top || s.most)) return (changed = true), undone(s);
       return s;
     });
     return changed ? { ...it, sets } : it;
@@ -417,7 +529,7 @@ export function applyForm<T extends Pick<Workout, 'items' | 'bw' | 'since'>>(w: 
  * What form did to a workout: the power it added and took off, and each reason's share of that, ⚡ (a set's change in
  * power split between its reasons by how much each multiplied it).
  */
-export function formSummary(w: Pick<Workout, 'items' | 'bw' | 'since'>, form = formOf(w)) {
+export function formSummary(w: Pick<Workout, 'items' | 'bw' | 'since' | 'streak' | 'behind'>, form = formOf(w)) {
   const by = new Map<FormWhy, { why: FormWhy; sets: number; p: number }>();
   let gained = 0, lost = 0, raw = 0;
   for (const x of form) {
@@ -437,7 +549,11 @@ export function formSummary(w: Pick<Workout, 'items' | 'bw' | 'since'>, form = f
   return { gained, lost, raw, reasons: [...by.values()].sort((a, b) => Math.abs(b.p) - Math.abs(a.p)) };
 }
 
-/** Hours since each muscle was last trained as a workout's main one (2+ done sets), over the week before `now`. */
+/**
+ * Hours since each muscle was last trained as a workout's main one, over the week before `now`: two or more done sets
+ * count in full; a single set counts as at least 48 hours ago (too little to still be recovering from, but enough that
+ * the muscle isn't fresh: one token set can't keep it fresh for ever).
+ */
 export function sinceOf(workouts: Workout[], now: number): Partial<Record<Muscle, number>> {
   const out: Partial<Record<Muscle, number>> = {};
   for (const w of workouts) {
@@ -450,9 +566,61 @@ export function sinceOf(workouts: Workout[], now: number): Partial<Record<Muscle
       if (g === null || !(MUSCLES as readonly string[]).includes(g)) continue;
       n.set(g as Muscle, (n.get(g as Muscle) ?? 0) + it.sets.filter((s) => s.done).length);
     }
-    for (const [m, c] of n) if (c >= 2) out[m] = Math.min(out[m] ?? Infinity, Math.round(h * 10) / 10);
+    for (const [m, c] of n) if (c >= 1) out[m] = Math.min(out[m] ?? Infinity, Math.round((c >= 2 ? h : Math.max(48, h)) * 10) / 10);
   }
   return out;
+}
+
+/** A day as a whole number, the same for any time in it here (and across a clock change). */
+const dayNum = (ms: number) => {
+  const d = new Date(ms);
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+};
+const doneSets = (w: Pick<Workout, 'items'>) => w.items.reduce((n, it) => n + it.sets.filter((s) => s.done).length, 0);
+
+/**
+ * Weeks in a row, the 7 days up to `now` first, with two or more real workouts on different days (the one starting now
+ * counts as one this week). Real: 4 or more done sets and at least 40% of the power of your usual workout (the median
+ * of your last ten), so short filler workouts don't keep a streak going.
+ */
+export function streakOf(workouts: Workout[], now: number) {
+  const done = workouts.filter((w) => w.end !== null && w.start < now).sort((a, b) => b.start - a.start);
+  const recent = done.slice(0, 10).map((w) => workoutPower(w)).sort((a, b) => a - b);
+  const median = recent.length ? recent[Math.floor(recent.length / 2)] : 0;
+  const today = dayNum(now);
+  const days = new Set<number>();
+  for (const w of done) if (doneSets(w) >= 4 && workoutPower(w) >= 0.4 * median) days.add(dayNum(w.start));
+  days.delete(today);
+  let weeks = 0;
+  for (let j = 0; j < 52; j++) {
+    let n = j === 0 ? 1 : 0;
+    for (let d = today - 7 * j - 6; d <= today - 7 * j; d++) if (days.has(d)) n++;
+    if (n < 2) break;
+    weeks++;
+  }
+  return weeks;
+}
+
+/**
+ * The parts of the body that had under half their share of your done sets over the two weeks before `now` (once
+ * there are 20 or more to go by), for balance.
+ */
+export function behindOf(workouts: Workout[], now: number): Region[] {
+  const n = new Map<Region, number>();
+  let total = 0;
+  for (const w of workouts) {
+    if (w.end === null || w.end > now || now - w.end > 14 * 86_400_000) continue;
+    for (const it of w.items) {
+      const g = formGroup(it.move);
+      const r = g && REGION_OF[g as Muscle];
+      if (!r) continue;
+      const c = it.sets.filter((s) => s.done).length;
+      n.set(r, (n.get(r) ?? 0) + c);
+      total += c;
+    }
+  }
+  if (total < 20) return [];
+  return REGIONS.filter((r) => (n.get(r) ?? 0) < 0.5 * (total / REGIONS.length));
 }
 
 /**
@@ -516,6 +684,8 @@ function normalizeSet(raw: any): WSet | null {
     ...(raw.done === true && typeof raw.at === 'number' && Number.isFinite(raw.at) && raw.at > 0 ? { at: raw.at } : {}),
     ...(raw.done === true && numOr(raw.beat, 0, 1e6) ? { beat: raw.beat } : {}),
     ...(raw.done === true && numOr(raw.boost, FORM_MIN, FORM_MAX) !== null && raw.boost !== 1 ? { boost: raw.boost } : {}),
+    ...(raw.done === true && numOr(raw.top, 0, 1e6) ? { top: raw.top } : {}),
+    ...(raw.done === true && numOr(raw.most, 0, 1e8) ? { most: raw.most } : {}),
   };
 }
 const sinceMap = (v: unknown) => {
@@ -576,6 +746,8 @@ export function normalizeWorkout(raw: any): Workout | null {
     feel: Math.round(numOr(raw.feel, 0, 5, 0)!),
     note: str(raw.note, 20_000),
     ...(sinceMap(raw.since) ? { since: sinceMap(raw.since) } : {}),
+    ...(numOr(raw.streak, 1, 52) ? { streak: Math.round(raw.streak) } : {}),
+    ...(Array.isArray(raw.behind) ? { behind: REGIONS.filter((r) => raw.behind.includes(r)) } : {}),
     created: time(raw.created, now),
     updated: time(raw.updated, now),
   };

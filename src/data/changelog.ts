@@ -11,6 +11,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.215.0',
+    date: '2026-12-01',
+    changes: [
+      'Workout form only pays for real sets: warm-ups and token sets (well under what you usually do, tiny next to your other sets, or under 2 ⚡) earn no bonus and no longer restart the rest clock.',
+      'Fresh muscle now pays on a muscle’s first 6 sets in a workout, and a single set counts as training it, so one token set can’t keep it fresh.',
+      'Beat last time now has to beat the best of your last three times, so one easy workout can’t set up easy wins.',
+      'New bonus: New best, 20% for an exercise’s heaviest single, most reps or longest hold ever, once an exercise a workout.',
+      'New bonus: Most work yet, 15% on the set that takes an exercise past the most weight × reps it ever moved in a workout.',
+      'New bonus: Weekly streak, 2% a week on every real set (up to 8%) for two or more real workouts on different days, weeks in a row.',
+      'New bonus: Catching up, 10% on the first 6 sets for push, pull, legs or core when it got under half its share of your sets in the last two weeks.',
+    ],
+  },
+  {
     version: '1.214.4',
     date: '2026-12-01',
     changes: [

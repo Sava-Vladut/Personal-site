@@ -113,7 +113,7 @@ after(() => windows.forEach((w) => w.close()));
 
 const WIDTH = /\((min|max)-width:\s*([\d.]+)px\)/g;
 
-async function open(scenario = 'home', { width = 375, reduced = false } = {}) {
+async function open(scenario = 'home', { width = 375, reduced = false, tweak } = {}) {
   const src = await bundle();
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: 'https://savavlad.com/#/workout', pretendToBeVisual: true, runScripts: 'outside-only' });
   const { window } = dom;
@@ -154,6 +154,7 @@ async function open(scenario = 'home', { width = 375, reduced = false } = {}) {
   window.HTMLElement.prototype.focus = function () { window.document.__focus = this; Object.defineProperty(window.document, 'activeElement', { value: this, configurable: true }); };
   window.__KV = new Map();
   const data = fixtures({ live: /^(live|finish|info)/.test(scenario) && scenario !== 'live-empty', empty: /empty/.test(scenario) && scenario !== 'live-empty' });
+  tweak?.(data);
   if (scenario === 'live-empty') data.workouts.unshift({ id: 'wlive', plan: null, name: 'Morning workout', icon: 'barbell', target: 0, bw: 75, start: now - 60e3, end: null, items: [], feel: 0, note: '', created: now, updated: now });
   for (const [k, v] of Object.entries(data)) window.__KV.set(k, v);
   window.eval(src);
@@ -309,6 +310,23 @@ test('form: a ticked set pops up what it earned, the bar shows the workout’s f
   // the finish sheet sums it up
   await p.click('.wo-finish');
   assert.match(p.$('.wo-form-sum')?.textContent ?? '', /earned/);
+});
+
+test('form: the finish sheet lists a new best, most work yet, a weekly streak and catching up', async () => {
+  const p = await open('live', {
+    width: 375,
+    tweak(data) {
+      const w = data.workouts[0];
+      w.streak = 3;
+      w.behind = ['pull'];
+      // two curl sets past their best ever and the most they ever moved, two minutes apart
+      w.items[1].sets = [0, 1].map((k) => set(14, 8, true, { at: now - (4 - 2 * k) * 60e3, top: 13, most: 200 }));
+    },
+  });
+  await p.click('.wo-finish');
+  const rows = p.$$('.wo-form-row').map((r) => r.textContent);
+  for (const name of ['New best', 'Most work yet', 'Weekly streak', 'Catching up']) assert.ok(rows.some((r) => r.includes(name)), `${name} in ${rows.join(' | ')}`);
+  assert.deepEqual(badText(p.document), []);
 });
 
 test('adding exercises: the common ones first, plurals found, equipment tiles for any of several or none', async () => {

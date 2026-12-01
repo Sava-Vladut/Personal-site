@@ -4,7 +4,7 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { imageOf, useExercises } from '../../lib/exercises';
 import {
-  blankSet, MAX_ITEMS, MAX_SETS, repPower, setPower, sinceOf, snapOf, undone, weightOn,
+  behindOf, blankSet, MAX_ITEMS, MAX_SETS, repPower, setPower, sinceOf, snapOf, streakOf, undone, weightOn,
   type Item, type Kind, type Move, type Routine, type Snap, type WSet, type Workout,
 } from '../../lib/fitness';
 import { deleteWorkout, getWorkouts, saveWorkout, toast, uid, useWeighIns, useWorkouts } from '../../lib/store';
@@ -325,12 +325,16 @@ export async function startWorkout(plan: Source | null, bw: number) {
     await deleteWorkout(going.id);
   }
   const now = Date.now();
+  const streak = streakOf(getWorkouts(), now), behind = behindOf(getWorkouts(), now);
   await saveWorkout({
     id: uid(), plan: plan?.id || null, name: plan ? planName(plan) : partOfDay(now), icon: plan?.icon ?? 'barbell',
     target: plan?.target ?? 0, bw, start: now, end: null,
     items: plan ? plan.items.map((it) => ({ ...it, sets: it.sets.map(undone) })) : [],
     // which muscles are fresh and which still recovering, for its form
     since: sinceOf(getWorkouts(), now),
+    // how many weeks in a row you've kept at it, and which parts of the body have fallen behind lately
+    ...(streak ? { streak } : {}),
+    ...(behind.length ? { behind } : {}),
     feel: 0, note: '', created: now, updated: now,
   });
   haptic(10);

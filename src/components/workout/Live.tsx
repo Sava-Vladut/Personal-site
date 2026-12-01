@@ -10,7 +10,7 @@
 // (or closing the app) and coming back finds it as it was.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  applyForm, blankSet, fmtPower, formGroup, formOf, MAX_SETS, metTarget, nextCut, planPower, restWindow, suggestTarget, workoutPower,
+  applyForm, blankSet, historyOf, fmtPower, formGroup, formOf, MAX_SETS, metTarget, nextCut, planPower, restWindow, suggestTarget, workoutPower,
   type Item, type Move, type Routine, type SetForm, type Snap, type WSet, type Workout,
 } from '../../lib/fitness';
 import { imageOf } from '../../lib/exercises';
@@ -50,10 +50,13 @@ export function Live({ workout }: { workout: Workout }) {
   const { draft: w, update: put, flush, drop } = useDraft(workout, saveWorkout);
   const ghosts = useMemo(() => lastSets(all, w.id), [all]);
   // every change goes through form: a set ticked off is timed and measured against last time, and each set's form is kept on it
-  const update = (change: (x: Workout) => Workout) => put((x) => applyForm(change(x), ghosts, Date.now()));
-  const form = useMemo(() => formOf(w), [w.items, w.since, w.bw]);
+  const hist = useMemo(() => historyOf(all, w.id), [all]);
+  const update = (change: (x: Workout) => Workout) => put((x) => applyForm(change(x), hist, Date.now()));
+  const form = useMemo(() => formOf(w), [w.items, w.since, w.bw, w.streak, w.behind]);
   const raw = form.reduce((a, x) => a + x.raw, 0);
   const latest = form.reduce<SetForm | null>((a, x) => (x.at && x.at > (a?.at ?? 0) ? x : a), null);
+  // the last real set: the next one's rest is timed from it (a warm-up or token set doesn't restart the clock)
+  const anchor = form.reduce<SetForm | null>((a, x) => (x.ok && x.at && x.at > (a?.at ?? 0) ? x : a), null);
   /** An exercise's power with its form: the sets done. */
   const powerOf = (i: number) => form.reduce((a, x) => a + (x.i === i ? x.raw * x.f : 0), 0);
   const last = useMemo(() => (w.plan ? lastPlanWorkout(all, w.plan) : undefined), [all]);
@@ -202,9 +205,9 @@ export function Live({ workout }: { workout: Workout }) {
   const restNext = at ? { name: w.items[at.i].move.name, n: at.k + 1 } : null;
   // what the next set stands to earn or lose: the short-rest bonus until its window closes, the cut for one muscle again
   const nextIt = at ? w.items[at.i] : null;
-  const latestIt = latest ? w.items[latest.i] : null;
+  const anchorIt = anchor ? w.items[anchor.i] : null;
   const restForm: RestForm = {
-    until: nextIt && latestIt && latest && formGroup(nextIt.move) ? latest.at + restWindow(latestIt.move, nextIt) * 1000 : 0,
+    until: nextIt && anchorIt && anchor && formGroup(nextIt.move) ? anchor.at + restWindow(anchorIt.move, nextIt) * 1000 : 0,
     cut: at ? nextCut(w, at.i) : null,
   };
 

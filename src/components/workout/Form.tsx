@@ -9,6 +9,7 @@ import '../../styles/form.css';
 const ICON: Record<FormWhy, UiName> = {
   rest: 'alarm', quick: 'stopwatch', long: 'hourglass', cold: 'clock', range: 'target', heavy: 'weight', light: 'dumbbell',
   beat: 'trending-up', row: 'repeat', cap: 'barbell', fresh: 'sparkles', sore: 'bed',
+  record: 'trophy', most: 'stack-2', streak: 'calendar-week', behind: 'scale',
 };
 
 /** What a reason is called. */
@@ -26,6 +27,10 @@ export function formName(h: Pick<FormHit, 'why' | 'n'>) {
     case 'cap': return t('Muscle done for today');
     case 'fresh': return t('Fresh muscle');
     case 'sore': return t('Still recovering');
+    case 'record': return t('New best');
+    case 'most': return t('Most work yet');
+    case 'streak': return h.n ? t('{n} weeks in a row', { n: h.n }) : t('Weekly streak');
+    case 'behind': return t('Catching up');
   }
 }
 
@@ -82,7 +87,7 @@ export function FormBadge({ raw, power }: { raw: number; power: number }) {
 }
 
 /** What form did over a workout: the power it added and took off, and each reason's part, biggest first. */
-export function FormSummary({ w }: { w: Pick<Workout, 'items' | 'bw' | 'since'> }) {
+export function FormSummary({ w }: { w: Pick<Workout, 'items' | 'bw' | 'since' | 'streak' | 'behind'> }) {
   // only workouts done since form counted: their sets are timed
   if (!w.items.some((it) => it.sets.some((s) => s.done && s.at))) return null;
   const sum = formSummary(w);
@@ -115,8 +120,13 @@ export function formRules(): [UiName, string][] {
   return [
     ['alarm', t('Short rest: the next set within 2½ minutes earns 15% (a minute more when you change exercise or before heavy squats and deadlifts). Past 4 minutes it starts to cost.')],
     ['target', t('6 to 15 reps is the growth range: 10% more. 1 to 3 reps or more than 30 count less.')],
-    ['trending-up', t('Beat last time’s set (more weight, reps or seconds): 15% more.')],
+    ['trending-up', t('Beat the same set’s best of your last three times (more weight, reps or seconds): 15% more.')],
+    ['trophy', t('New best on an exercise (its heaviest single from weight and reps, most reps or longest hold ever): 20%, once an exercise a workout.')],
+    ['stack-2', t('Most work yet: the set that takes an exercise’s weight × reps past its best workout earns 15%, once.')],
     ['repeat', t('Variety: past 4 sets in a row on one muscle, each loses 15% more. Switch muscle and it starts over. Past 10 sets of one muscle in a workout, the rest count half.')],
-    ['sparkles', t('A muscle you haven’t trained in a week earns 10%; one trained in the last 48 hours loses 15%.')],
+    ['sparkles', t('A muscle you haven’t trained in a week earns 10% on its first 6 sets; one trained in the last 48 hours loses 15%.')],
+    ['scale', t('Catching up: push, pull, legs or core with under half its share of your sets in the last two weeks earns 10% on its first 6 sets.')],
+    ['calendar-week', t('Two or more real workouts on different days a week, weeks in a row: 2% a week on every set, up to 8%.')],
+    ['dumbbell', t('Warm-ups and token sets (under 60% of what you usually do on the exercise, or tiny next to your other sets) earn no bonus and don’t restart the rest clock.')],
   ];
 }
