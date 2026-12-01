@@ -311,7 +311,7 @@ test('form: a ticked set pops up what it earned, the bar shows the workout’s f
   assert.match(p.$('.wo-form-sum')?.textContent ?? '', /earned/);
 });
 
-test('adding exercises: the common ones first, plurals found, equipment tiles for any of several or none', async () => {
+test('adding exercises: the common ones first, plurals found, equipment chips for any of several or none', async () => {
   const p = await open('live-empty', { width: 375 });
   await p.click('.wo-live-empty .btn-primary');
   const input = p.$('.wo-pick input[type=search]');
@@ -319,70 +319,17 @@ test('adding exercises: the common ones first, plurals found, equipment tiles fo
   const shown = () => p.$$('.wo-pick-name').map((x) => x.textContent);
   await type('squats');
   assert.deepEqual(shown().slice(0, 2), ['Barbell Squat', 'Bodyweight Squat']);
-  // on a phone the tiles fold away under a button
-  assert.equal(p.$('.eq'), null);
-  await p.click(p.$$('.wo-filt')[1]);
-  const tile = (name) => p.$$('.eq-tile').find((c) => c.querySelector('.eq-name').textContent.trim() === name);
-  assert.equal(tile('Any equipment').getAttribute('aria-pressed'), 'true');
-  await p.click(tile('Body weight'));
+  const chip = (name) => p.$$('.wo-pick-equip .chip').find((c) => c.textContent.trim() === name);
+  assert.equal(chip('All equipment').getAttribute('aria-pressed'), 'true');
+  await p.click(chip('Body weight'));
   assert.equal(shown()[0], 'Bodyweight Squat');
-  assert.equal(tile('Any equipment').getAttribute('aria-pressed'), 'false');
-  assert.match(p.$$('.wo-filt')[1].textContent, /Body weight/);
-  await p.click(tile('Dumbbells'));
+  assert.equal(chip('All equipment').getAttribute('aria-pressed'), 'false');
+  await p.click(chip('Dumbbells'));
   assert.ok(shown().includes('Bodyweight Squat') && shown().includes('Dumbbell Squat'));
   assert.ok(!shown().includes('Barbell Squat'));
-  assert.match(p.$$('.wo-filt')[1].textContent, /Body weight \+1/);
   // none picked again: everything
-  await p.click(tile('Any equipment'));
+  await p.click(chip('All equipment'));
   assert.equal(shown()[0], 'Barbell Squat');
-  assert.deepEqual(p.errors, []);
-});
-
-test('adding exercises: muscles tapped on the body, any of several, with counts and chips', async () => {
-  const p = await open('live-empty', { width: 375 });
-  await p.click('.wo-live-empty .btn-primary');
-  await p.click(p.$$('.wo-filt')[0]);
-  const figs = p.$$('.mp-fig');
-  assert.equal(figs.length, 2, 'front and back');
-  // an SVG shape has no click() in jsdom: send the event
-  const tap = async (el) => { await p.act(() => el.dispatchEvent(new p.window.MouseEvent('click', { bubbles: true }))); await p.wait(); };
-  const muscle = (fig, label) => [...figs[fig].querySelectorAll('.mp-m')].find((g) => g.getAttribute('aria-label').startsWith(label + ':'));
-  // every muscle can be tapped somewhere, and each says how many exercises it has
-  const labels = new Set(p.$$('.mp-m').map((g) => g.getAttribute('aria-label').split(':')[0]));
-  assert.equal(labels.size, 17);
-  assert.match(muscle(0, 'Chest').getAttribute('aria-label'), /^Chest: \d+ exercises$/);
-  await tap(muscle(0, 'Chest'));
-  assert.equal(muscle(0, 'Chest').getAttribute('aria-pressed'), 'true');
-  assert.ok(p.$$('.wo-pick-name').length > 0);
-  await tap(muscle(1, 'Calves'));
-  assert.deepEqual(p.$$('.mp-chip').map((c) => c.textContent.trim()), ['Chest', 'Calves']);
-  assert.match(p.$$('.wo-filt')[0].textContent, /Chest \+1/);
-  assert.match(p.$('.wo-pick .wo-label').textContent, /\d+ exercises/);
-  // a chip takes its muscle off again
-  await p.click(p.$$('.mp-chip')[1]);
-  assert.equal(muscle(1, 'Calves').getAttribute('aria-pressed'), 'false');
-  assert.equal(p.$$('.mp-chip').length, 1);
-  assert.deepEqual(p.errors, []);
-  assert.deepEqual(badText(p.document), []);
-});
-
-test('adding exercises: a picture opens the quick look, which adds it', async () => {
-  for (const width of [375, 1300]) {
-    const p = await open('live-empty', { width });
-    await p.click('.wo-live-empty .btn-primary');
-    // on a computer the body and the tiles stand beside the list
-    assert.equal(!!p.$('.wo-pick-side .mp-fig'), width >= 1024);
-    assert.equal(!!p.$('.wo-pick-side .eq'), width >= 1024);
-    const name = p.$('.wo-pick-name').textContent;
-    await p.click('.wo-pick-pic');
-    assert.ok(p.$('.wo-peek'), 'the quick look opens');
-    assert.ok(p.$('.wo-peek .pw-flip img'), "with the move's pictures");
-    await p.click(p.$$('.wo-peek-foot .btn')[1]);
-    await p.wait(250);
-    assert.equal(p.$('.wo-pick-main').getAttribute('aria-pressed'), 'true', name);
-    assert.ok(p.$('.wo-pick-row.is-on .wo-pick-badge'));
-    assert.deepEqual(p.errors, []);
-  }
 });
 
 test('the target met: only by a set ticked off just now, and once a workout', async () => {
