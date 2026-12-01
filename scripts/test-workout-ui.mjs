@@ -320,7 +320,7 @@ test('adding exercises: the common ones first, plurals found, equipment tiles fo
   await type('squats');
   assert.deepEqual(shown().slice(0, 2), ['Barbell Squat', 'Bodyweight Squat']);
   // on a phone the tiles fold away under a button
-  assert.equal(p.$('.eq'), null);
+  assert.equal(p.$('.eq-grid'), null);
   await p.click(p.$$('.wo-filt')[1]);
   const tile = (name) => p.$$('.eq-tile').find((c) => c.querySelector('.eq-name').textContent.trim() === name);
   assert.equal(tile('Any equipment').getAttribute('aria-pressed'), 'true');

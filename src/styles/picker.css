@@ -60,7 +60,8 @@
     display: grid; gap: 22px; align-content: start; padding: 20px 24px 24px 28px; border-right: 1px solid var(--line);
   }
   .wo-pick-col { padding: 20px 28px 24px; scrollbar-gutter: stable; }
-  .wo-pick-side .eq { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wo-pick-side > section { min-width: 0; }
+  .wo-pick-side .eq-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .wo-pick-side .eq-tile { padding: 8px 4px 7px; }
   .wo-pick-side .eq-art { width: 36px; height: 36px; }
 }
@@ -100,9 +101,9 @@
 .mp-clear { height: 32px; }
 .mp-hint { margin: 0; align-self: center; font-size: var(--text-s); color: var(--ink-3); }
 
-/* ---------- the equipment tiles ---------- */
+/* ---------- the equipment tiles (eq-grid, not .eq: that name is the song-of-the-day equalizer in sotd.css) ---------- */
 
-.eq { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.eq-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .eq-tile {
   position: relative; min-width: 0; display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px;
   border-radius: var(--r-m); background: var(--surface); color: var(--ink-2); text-align: center;

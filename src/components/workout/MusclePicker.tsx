@@ -108,7 +108,7 @@ export function EquipPicker({ equip, onToggle, onAny, counts, total }: {
     </button>
   );
   return (
-    <div class="eq" role="group" aria-label={t('Equipment')}>
+    <div class="eq-grid" role="group" aria-label={t('Equipment')}>
       {tile('any', !equip.length, 'any', t('Any equipment'), total, onAny)}
       {EQUIP_ORDER.map((e) => tile(e, equip.includes(e), e, EQUIP_NAME[e], counts[e] ?? 0, () => onToggle(e)))}
     </div>

@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.214.4',
+    date: '2026-12-01',
+    changes: [
+      'Adding exercises on a computer: the equipment tiles sit in a neat grid again instead of one squashed row over their heading, and the body no longer slides off to the side. It went wrong after opening Song of the day.',
+    ],
+  },
+  {
     version: '1.214.3',
     date: '2026-12-01',
     changes: [
