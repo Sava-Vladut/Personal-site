@@ -11,6 +11,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.214.0',
+    date: '2026-12-01',
+    changes: [
+      'Adding exercises: tap the muscles you want to work on a detailed body, seen from the front and the back. Pick as many as you like.',
+      'Each muscle says how many exercises it has, and the ones you picked show as chips you can tap away.',
+      'Equipment is now a set of tiles with drawn pictures and a count of exercises for each.',
+      'Exercise pictures in the list are bigger and play the move when you point at them.',
+      'Tap an exercise’s picture to see it big, playing, with what it works, and add it from there.',
+      'On a computer, the body and the equipment stay beside the list.',
+    ],
+  },
+  {
     version: '1.213.2',
     date: '2026-11-29',
     changes: [

@@ -5,9 +5,9 @@
 // ever reads finished path strings.
 import { MUSCLES, type Muscle } from '../lib/fitness';
 
-type Pt = [x: number, y: number, corner: boolean];
+export type Pt = [x: number, y: number, corner: boolean];
 
-const parse = (s: string): Pt[] =>
+export const parse = (s: string): Pt[] =>
   s.trim().split(/\s+/).map((p) => {
     const [x, y] = p.replace('!', '').split(',').map(Number);
     return [x, y, p.endsWith('!')];
@@ -16,7 +16,7 @@ const parse = (s: string): Pt[] =>
 const r = (n: number) => Math.round(n * 10) / 10;
 
 /** A closed curve through the points (Catmull-Rom, as cubic Béziers); a corner gets no handles, so it stays sharp. */
-function loop(ps: Pt[]): string {
+export function loop(ps: Pt[]): string {
   const n = ps.length;
   const tan = (i: number) => {
     if (ps[i][2]) return [0, 0];
@@ -31,10 +31,11 @@ function loop(ps: Pt[]): string {
   return d + 'Z';
 }
 
-const flip = (ps: Pt[]): Pt[] => ps.map(([x, y, c]) => [100 - x, y, c]);
+/** The mirror image across the middle of a box `w` wide. */
+export const flip = (ps: Pt[], w = 100): Pt[] => ps.map(([x, y, c]) => [w - x, y, c]);
 
 /** One side's shapes and their mirror images, as a single path. */
-const pair = (shapes: string[]) => shapes.map((s) => { const ps = parse(s); return loop(ps) + loop(flip(ps)); }).join('');
+export const pair = (shapes: string[], w = 100) => shapes.map((s) => { const ps = parse(s); return loop(ps) + loop(flip(ps, w)); }).join('');
 
 /* ---------- the silhouette ---------- */
 
