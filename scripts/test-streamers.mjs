@@ -23,7 +23,7 @@ const yesterday = now - DAY - 6 * HOUR;
 const liveSince = now - HOUR;
 const twitch = {
   user: {
-    id: '42', login: 'alpha', displayName: 'Alpha', description: ' Hi ', createdAt: '2015-01-01T00:00:00Z', profileImageURL: 'https://example.test/a.png',
+    id: '42', login: 'alpha', displayName: 'Alpha', description: ' Hi ', createdAt: '2015-01-01T00:00:00Z', profileImageURL: 'https://example.test/a.png', bannerImageURL: 'https://example.test/banner.jpg',
     followers: { totalCount: 1234 }, roles: { isPartner: true, isAffiliate: false }, broadcastSettings: { language: 'EN' },
     stream: { id: 's2', type: 'live', createdAt: iso(liveSince), title: 'Live!', viewersCount: 500, game: GTA },
     videos: { edges: [
@@ -104,6 +104,7 @@ test('a report has the channel, its streams with their games, and TwitchTracker�
   assert.equal(body.name, 'Alpha');
   assert.equal(body.bio, 'Hi');
   assert.equal(body.partner, true);
+  assert.equal(body.banner, 'https://example.test/banner.jpg', 'the channel’s banner comes along for the page’s header');
   assert.equal(body.mining, true);
   assert.deepEqual(body.live, { title: 'Live!', game: 'GTA V', box: GTA.boxArtURL, viewers: 500, since: liveSince });
   assert.equal(body.streams.length, 2);
@@ -464,4 +465,56 @@ test('usual start times wrap around midnight, and durations read naturally', () 
   assert.equal(lib.hours(45 * MIN), '45 min');
   assert.equal(lib.hours(5 * HOUR + 28 * MIN), '5 h 28 min');
   assert.equal(lib.hours(142 * HOUR), '142 h');
+});
+
+test('the whole channel adds up: hours, its biggest crowd, games and days live; months set against the month before', () => {
+  const data = {
+    now, games: { 1: ['Chat', 'https://static-cdn.jtvnw.net/ttv-boxart/1-52x72.jpg'], 2: ['RPG', null] }, followerDays: [], trackerDays: [],
+    streams: [
+      { start: Date.UTC(2026, 9, 21, 22), end: Date.UTC(2026, 9, 22, 2), title: '', segs: [['2', 0, 4 * HOUR]], avg: 100, peak: 150, fol: 40 },
+      { start: Date.UTC(2026, 9, 6, 14), end: Date.UTC(2026, 9, 6, 16), title: '', segs: [['1', 0, HOUR], ['2', HOUR, HOUR]], avg: 300, peak: 420, fol: 10 },
+      { start: Date.UTC(2026, 8, 10, 14), end: Date.UTC(2026, 8, 10, 18), title: '', segs: [['1', 0, 4 * HOUR]], avg: 200, peak: 250, fol: 8 },
+    ],
+  };
+  const l = lib.lifetime(data);
+  assert.equal(l.ms, 10 * HOUR);
+  assert.deepEqual(l.peak, { n: 420, at: Date.UTC(2026, 9, 6, 14) });
+  assert.equal(l.games, 2);
+  assert.equal(l.streams, 3);
+  assert.equal(l.days, 4, 'the late stream runs into the next day');
+  assert.equal(l.first, Date.UTC(2026, 8, 10, 14));
+  assert.ok(l.activity > 0 && l.activity < 1);
+
+  // the games of a range: their biggest crowd, and the followers of each stream shared by time
+  const a = lib.analyse(data, 30);
+  const rpg = a.games.find((g) => g.id === '2'), chat = a.games.find((g) => g.id === '1');
+  assert.equal(rpg.peak, 420);
+  assert.equal(rpg.fol, 45, 'all 40 of the RPG stream and half the 10 of the mixed one');
+  assert.equal(rpg.folMs, 5 * HOUR);
+  assert.equal(chat.fol, 5);
+
+  const s = lib.sums(data, now - 30 * DAY, now);
+  assert.deepEqual([s.games, s.days], [2, 3]);
+  assert.equal(s.gained, 50, 'SullyGnome’s followers per stream');
+  // the newest stream, still live, isn't on SullyGnome yet: the rest still add up
+  const live = { start: now - HOUR, end: now, title: '', segs: [['1', 0, HOUR]], live: true };
+  const more = { ...data, streams: [live, ...data.streams, ...data.streams.map((x) => ({ ...x, start: x.start - 60 * DAY, end: x.end - 60 * DAY }))] };
+  assert.equal(lib.sums(more, now - 365 * DAY, now).gained, 116);
+  assert.equal(lib.sums({ ...data, streams: [live, { ...live, start: now - 2 * HOUR }] }, now - DAY, now).gained, null, 'none of them known');
+
+  const m = lib.monthRows(data);
+  assert.deepEqual(m.map((r) => new Date(r.start).getUTCMonth()), [9, 8], 'newest first');
+  const [oct, sep] = m;
+  assert.equal(oct.ms, 6 * HOUR);
+  assert.equal(oct.msGain, 2 * HOUR);
+  assert.equal(oct.msPct, 0.5);
+  assert.equal(oct.peak, 420);
+  assert.equal(oct.gained, 50);
+  assert.equal(oct.perHour, 50 / 6);
+  assert.equal(oct.avgGain, oct.avg - 200);
+  assert.deepEqual([sep.msGain, sep.avgGain, sep.avgPct], [null, null, null], 'nothing before the first month');
+
+  assert.equal(lib.boxArt('https://static-cdn.jtvnw.net/ttv-boxart/1-52x72.jpg', 144, 192), 'https://static-cdn.jtvnw.net/ttv-boxart/1-144x192.jpg');
+  assert.equal(lib.boxArt('https://static-cdn.jtvnw.net/ttv-boxart/32982_IGDB-52x72.jpg?x=1', 90, 120), 'https://static-cdn.jtvnw.net/ttv-boxart/32982_IGDB-90x120.jpg');
+  assert.equal(lib.boxArt(null, 1, 1), null);
 });

@@ -47,6 +47,8 @@ export interface Streamer {
   login: string;
   name: string;
   avatar: string | null;
+  /** the channel's banner, for the page's header */
+  banner?: string | null;
   bio: string;
   createdAt: number | null;
   followers: number | null;
@@ -339,6 +341,11 @@ export interface GameRow {
   /** viewer-ms over the streams where viewers were counted, and how long it was played in those */
   watched: number;
   recMs: number;
+  /** the highest peak of the streams it was played in */
+  peak: number | null;
+  /** followers gained while it was played (each stream's share by time), and how long it was played in streams where they were counted */
+  fol: number;
+  folMs: number;
   /** [when, how long] each time it was played */
   hits: [number, number][];
 }
@@ -373,7 +380,7 @@ export function analyse(data: Streamer, days: number | null) {
     for (const p of pieces(s, from, now)) {
       const d = p.b - p.a;
       total += d;
-      const g = gameMs.get(p.game) ?? { ms: 0, streams: new Set(), first: p.a, last: 0, watched: 0, recMs: 0, hits: [] };
+      const g = gameMs.get(p.game) ?? { ms: 0, streams: new Set(), first: p.a, last: 0, watched: 0, recMs: 0, peak: null, fol: 0, folMs: 0, hits: [] };
       g.ms += d;
       g.streams.add(i);
       g.first = Math.min(g.first, p.a);
@@ -381,6 +388,8 @@ export function analyse(data: Streamer, days: number | null) {
       g.hits.push([p.a, d]);
       const w = watchedIn(s, p.a, p.b);
       if (w !== null) (g.watched += w), (g.recMs += d);
+      if (s.avg !== undefined) g.peak = Math.max(g.peak ?? 0, s.peak ?? s.avg);
+      if (s.fol !== undefined) (g.fol += (s.fol * d) / Math.max(1, s.end - s.start)), (g.folMs += d);
       gameMs.set(p.game, g);
       split(p.a, p.b, 'day', (at, ms) => ms >= 60_000 && dayKeys.add(keyOf(at)));
       split(p.a, p.b, 'hour', (at, ms) => (heat[(at.getDay() + 6) % 7][at.getHours()] += ms));
@@ -632,16 +641,28 @@ export function overTime(d: Streamer, from: number, to: number, unit: Unit) {
   return periods;
 }
 
-/** Followers gained over the streams that started in a stretch, from SullyGnome; null when it has none of them. */
+/**
+ * Followers gained over the streams that started in a stretch, from SullyGnome; null unless nearly all of them have
+ * it (the newest few, not yet on SullyGnome, may not).
+ */
 function folIn(d: Streamer, from: number, to: number) {
   const xs = d.streams.filter((s) => s.start >= from && s.start < to);
-  return xs.length && xs.every((s) => s.fol !== undefined) ? xs.reduce((a, s) => a + s.fol!, 0) : null;
+  const known = xs.filter((s) => s.fol !== undefined);
+  return xs.length && known.length >= 0.8 * xs.length ? known.reduce((a, s) => a + s.fol!, 0) : null;
 }
 
 /** What a stretch of time adds up to, to set one range against the one before it. */
 export function sums(d: Streamer, from: number, to: number) {
   let ms = 0;
-  for (const s of d.streams) for (const p of pieces(s, from, to)) ms += p.b - p.a;
+  const games = new Set<string>(), days = new Set<string>();
+  for (const s of d.streams) {
+    if (s.end <= from || s.start >= to) continue;
+    for (const p of pieces(s, from, to)) {
+      ms += p.b - p.a;
+      games.add(p.game);
+      split(p.a, p.b, 'day', (at, x) => x >= MIN && days.add(keyOf(at)));
+    }
+  }
   const watched = d.streams.filter((s) => s.avg !== undefined && s.start >= from && s.start < to);
   const wms = watched.reduce((a, s) => a + (s.end - s.start), 0) || 1;
   let hw: number | null = null;
@@ -659,6 +680,9 @@ export function sums(d: Streamer, from: number, to: number) {
     /** viewer-hours over the streams where viewers were counted */
     watched: hw !== null ? Math.round(hw) : null,
     streams: d.streams.filter((s) => s.start >= from && s.start < to).length,
+    /** games played, and local days live */
+    games: games.size,
+    days: days.size,
     gained: known && a !== null && b !== null ? b - a : folIn(d, from, to),
     /** whether every stream of the stretch is known (the past ones Twitch lists, or recorded here) */
     whole: (d.streams.at(-1)?.start ?? Infinity) <= from || (d.recordingSince ?? Infinity) <= from,
@@ -666,3 +690,75 @@ export function sums(d: Streamer, from: number, to: number) {
     recorded: watched.length > 0 && d.streams.every((s) => s.start < from || s.start >= to || s.avg !== undefined),
   };
 }
+
+/* ---------- the whole channel at once ---------- */
+
+/** Everything known of a channel added up: hours, its biggest crowd, games, streams and days live. */
+export function lifetime(d: Streamer) {
+  let ms = 0;
+  let peak: { n: number; at: number } | null = null;
+  const games = new Set<string>(), days = new Set<string>();
+  for (const s of d.streams) {
+    ms += Math.max(0, s.end - s.start);
+    const top = s.peak ?? s.avg;
+    if (top !== undefined && (!peak || top > peak.n)) peak = { n: top, at: s.start };
+    for (const [g] of s.segs) if (g) games.add(g);
+    split(s.start, Math.min(s.end, d.now), 'day', (at, x) => x >= MIN && days.add(keyOf(at)));
+  }
+  const first = d.streams.at(-1)?.start ?? null;
+  const since = first !== null ? Math.max(1, Math.ceil((d.now - first) / DAY)) : 0;
+  return {
+    ms,
+    peak,
+    games: games.size,
+    streams: d.streams.length,
+    days: days.size,
+    first,
+    /** days live of the days since the first stream */
+    since,
+    activity: since ? Math.min(1, days.size / since) : 0,
+  };
+}
+export type Lifetime = ReturnType<typeof lifetime>;
+
+export interface MonthRow {
+  start: number;
+  avg: number | null;
+  avgGain: number | null;
+  avgPct: number | null;
+  peak: number | null;
+  ms: number;
+  msGain: number | null;
+  msPct: number | null;
+  gained: number | null;
+  /** followers gained per hour live */
+  perHour: number | null;
+}
+
+/** Each month since the first thing known, newest first, set against the month before it. */
+export function monthRows(d: Streamer): MonthRow[] {
+  const from = knownFrom(d);
+  if (from === null) return [];
+  const ps = overTime(d, from, d.now, 'month');
+  const gain = (now: number | null, then: number | null | undefined) => (now !== null && then != null ? now - then : null);
+  const pct = (now: number | null, then: number | null | undefined) => (now !== null && then ? (now - then) / then : null);
+  return ps.map((p, i) => {
+    const prev = i ? ps[i - 1] : null;
+    const hours = p.ms / HOUR;
+    return {
+      start: p.start,
+      avg: p.avg,
+      avgGain: gain(p.avg, prev?.avg),
+      avgPct: pct(p.avg, prev?.avg),
+      peak: p.peak,
+      ms: p.ms,
+      msGain: prev ? p.ms - prev.ms : null,
+      msPct: prev ? pct(p.ms, prev.ms) : null,
+      gained: p.gained,
+      perHour: p.gained !== null && hours >= 1 ? p.gained / hours : null,
+    };
+  }).reverse();
+}
+
+/** A Twitch box art picture at another size (its CDN makes any): '…-52x72.jpg' → '…-144x192.jpg'. */
+export const boxArt = (url: string | null | undefined, w: number, h: number) => (url ? url.replace(/-\d+x\d+(\.\w+)(\?.*)?$/, `-${w}x${h}$1`) : null);

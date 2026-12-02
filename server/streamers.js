@@ -40,7 +40,7 @@ const dayOf = (ms) => Math.floor(ms / DAY) * DAY;
 const BOX = 'boxArtURL(width: 52, height: 72)';
 const GAME = `game { id displayName ${BOX} }`;
 const CHANNEL = `query($login: String!) { user(login: $login) {
-  id login displayName description createdAt profileImageURL(width: 150)
+  id login displayName description createdAt profileImageURL(width: 150) bannerImageURL
   followers { totalCount } roles { isPartner isAffiliate } broadcastSettings { language }
   stream { id type createdAt title viewersCount ${GAME} }
   videos(first: 100, type: ARCHIVE, sort: TIME) { edges { node { id status title createdAt lengthSeconds viewCount ${GAME} } } }
@@ -465,6 +465,7 @@ export function createStreamerHandler({ directory, channelsFile, sullyGnome = nu
       login,
       name: user.displayName || login,
       avatar: user.profileImageURL || null,
+      banner: typeof user.bannerImageURL === 'string' && user.bannerImageURL ? user.bannerImageURL : null,
       bio: String(user.description ?? '').trim(),
       createdAt: Date.parse(user.createdAt) || null,
       followers: user.followers?.totalCount ?? null,

@@ -110,7 +110,7 @@ export const hideTip = () => { moving = null; if (tip) setTip(null); };
 // pointermove, at up to 120 a second, made dragging across a chart stutter)
 let moving: { x: number; y: number; content: () => ComponentChildren } | null = null;
 let moveFrame = 0;
-const moveTip = (x: number, y: number, content: () => ComponentChildren) => {
+export const moveTip = (x: number, y: number, content: () => ComponentChildren) => {
   moving = { x, y, content };
   moveFrame ||= requestAnimationFrame(() => {
     moveFrame = 0;

@@ -11,6 +11,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.217.0',
+    date: '2026-12-02',
+    changes: [
+      'Streamer stats has a new layout like TwitchTracker: a header with the channel’s banner, avatar, name and rank on Twitch, and tabs for Overview, Streams, Games, Statistics and Clips.',
+      'Overview: a performance summary of eight figures, each against the range before, the whole career in four numbers, the stream on now, hours and viewers month by month, the latest 15 streams, the streamer’s profile, their most streamed games, and their most popular clips.',
+      'Streams: every day since the first stream on a calendar, shaded by viewers, hours, peak or followers, with a game to pick; then when they’re usually live and every stream.',
+      'Games: how the time was shared out, as a strip of game covers, and every game in a table you can sort by hours, viewers, most viewers, followers an hour or when it was last played.',
+      'Statistics: the range’s totals choose what the zoomable chart shows, and a monthly breakdown sets each month against the one before.',
+      'Followers gained over a long range now add up even while the newest stream isn’t counted yet.',
+    ],
+  },
+  {
     version: '1.216.0',
     date: '2026-12-02',
     changes: [
