@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { goBack, navigate } from '../lib/router';
 import { PALETTE, analyse, career, forget, gameColors, rememberLookup, useChoices, useHistory, useStreamer, withHistory, type Choice, type Stream, type Streamer as Data } from '../lib/streamer';
 import { useArtColors } from '../lib/artColor';
@@ -8,7 +8,8 @@ import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
 import { Sky } from '../components/Sky';
 import { t } from '../lib/i18n';
-import { RANGES, StreamSheet, TABS, day, num, tracked, type Ctx, type Tab } from './streamer/shared';
+import { RANGES, TABS, day, num, tracked, type Ctx, type Tab } from './streamer/shared';
+import { StreamPage } from './streamer/StreamPage';
 import { OverviewTab } from './streamer/Overview';
 import { StreamsTab } from './streamer/StreamsTab';
 import { GamesTab } from './streamer/GamesTab';
@@ -45,6 +46,8 @@ export function Streamer({ query }: { query: URLSearchParams }) {
   const tab: Tab = TABS.find((x) => x[0] === query.get('tab'))?.[0] ?? 'overview';
   const rangeId = RANGES.some((r) => r[0] === query.get('range')) ? query.get('range')! : rangeFor(tab);
   const [typed, setTyped] = useState('');
+  // a stream opened on its own page: its start, in the address so the back button closes it
+  const at = Number(query.get('stream')) || null;
 
   /** to a channel, a range and a tab; each tab opens on its own range unless one is given */
   const go = (channel: string | null, range: string | null = rangeId, to: Tab = tab) => {
@@ -54,6 +57,19 @@ export function Streamer({ query }: { query: URLSearchParams }) {
     if (range && range !== rangeFor(to)) q.set('range', range);
     const qs = q.toString();
     navigate(`streamer${qs ? '?' + qs : ''}`, true);
+  };
+  /** a stream's own page, over the tab it was opened from (or in its place, for the one before or after) */
+  const openStream = (s: Stream, replace = false) => {
+    const q = new URLSearchParams(query);
+    if (login) q.set('channel', login);
+    q.set('stream', String(s.start));
+    navigate(`streamer?${q}`, replace);
+  };
+  const closeStream = () => {
+    const q = new URLSearchParams(query);
+    q.delete('stream');
+    const qs = q.toString();
+    goBack(`streamer${qs ? '?' + qs : ''}`);
   };
   const find = (e: Event) => {
     e.preventDefault();
@@ -112,7 +128,11 @@ export function Streamer({ query }: { query: URLSearchParams }) {
       </div>
 
       {shown ? (
-        <Report key={shown.login} d={shown} tab={tab} rangeId={rangeId} onRange={(id) => go(login, id)} onTab={(to) => go(login, null, to)} stale={loading} />
+        <Report
+          key={shown.login} d={shown} tab={tab} rangeId={rangeId} stale={loading}
+          onRange={(id) => go(login, id)} onTab={(to) => go(login, null, to)}
+          at={at} onOpen={openStream} onClose={closeStream}
+        />
       ) : error ? (
         <div class="empty">
           <h2 class="title-s">{t('No stats for {name}', { name: login ?? '' })}</h2>
@@ -143,7 +163,14 @@ function Status({ d }: { d: Data }) {
   return <>{last ? t('{name} · last live {date}', { name: d.name, date: day(last.end) }) : d.name}</>;
 }
 
-function Report({ d: report, tab, rangeId, onRange, onTab, stale }: { d: Data; tab: Tab; rangeId: string; onRange: (id: string) => void; onTab: (tab: Tab) => void; stale: boolean }) {
+interface ReportProps {
+  d: Data; tab: Tab; rangeId: string; stale: boolean;
+  onRange: (id: string) => void; onTab: (tab: Tab) => void;
+  /** the start of the stream open on its own page */
+  at: number | null; onOpen: (s: Stream, replace?: boolean) => void; onClose: () => void;
+}
+
+function Report({ d: report, tab, rangeId, onRange, onTab, stale, at, onOpen, onClose }: ReportProps) {
   const r = RANGES.find((x) => x[0] === rangeId)!;
   const days = r[5];
   // the report with every stream SullyGnome has, so each card reads the whole career
@@ -154,7 +181,6 @@ function Report({ d: report, tab, rangeId, onRange, onTab, stale }: { d: Data; t
   const all = useMemo(() => (days === null ? a : analyse(d, null)), [d, a, days]);
   const c = useMemo(() => career(d), [d]);
   const colors = useMemo(() => gameColors(d.streams, d.clips ?? []), [d]);
-  const [open, setOpen] = useState<Stream | null>(null);
   const arts = useArtColors(useMemo(() => [...new Set(Object.values(d.games).map((g) => g[1]).filter((u): u is string => !!u))], [d]));
   // each game in the colour of its box art, leaning a little to the page's purple; games without art keep a palette colour
   const colorOf = (g: string) => {
@@ -165,26 +191,53 @@ function Report({ d: report, tab, rangeId, onRange, onTab, stale }: { d: Data; t
     return OTHER;
   };
   const x: Ctx = {
-    d, a, all, r, colorOf, colors, onRange, onTab, onOpen: setOpen,
+    d, a, all, r, colorOf, colors, onRange, onTab, onOpen: (s) => onOpen(s),
     range: days ? r[3] : t('since {date}', { date: day(a.from) }),
     loading: h.loading && !!d.history,
   };
   const tabs = TABS.filter(([id]) => id !== 'clips' || c.clips.length > 0);
+  const stream = at === null ? null : d.streams.find((s) => s.start === at) ?? null;
+
+  // a stream's page opens at its top; closing it goes back to where the tab was
+  const page = useRef<HTMLDivElement>(null);
+  const was = useRef(at);
+  useLayoutEffect(() => {
+    const before = was.current;
+    was.current = at;
+    if (at === before) return;
+    if (at !== null) {
+      const top = page.current?.getBoundingClientRect().top;
+      if (top !== undefined && (top < 0 || top > innerHeight / 2)) window.scrollTo({ top: Math.max(0, scrollY + top - 12), behavior: 'instant' });
+    } else {
+      const y = history.state?.mmY;
+      if (typeof y === 'number') requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' }));
+    }
+  }, [at]);
 
   return (
     <div class={stale ? 'sr-stale' : ''}>
       <Hero d={d} tab={tab} tabs={tabs} onTab={onTab} />
-      <div class="sr-panel" role="tabpanel" aria-label={TABS.find((t_) => t_[0] === tab)?.[1]}>
-        <RevealStack key={tab}>
-          {tab === 'overview' ? <OverviewTab {...x} />
-            : tab === 'streams' ? <StreamsTab {...x} />
-            : tab === 'games' ? <GamesTab {...x} />
-            : tab === 'stats' ? <StatsTab {...x} />
-            : <ClipsTab {...x} c={c} />}
-          {h.data && !h.data.known && <p class="sr-small sr-unknown wide">{t('No earlier history was found for this channel.')}</p>}
-        </RevealStack>
+      <div ref={page} class="sr-panel" role="tabpanel" aria-label={TABS.find((t_) => t_[0] === tab)?.[1]}>
+        {at !== null ? (
+          stream ? (
+            <StreamPage key={at} d={d} s={stream} colorOf={colorOf} onBack={onClose} onGo={(s) => onOpen(s, true)} />
+          ) : (
+            <section class="card sr-note">
+              <p>{h.loading ? t('Loading the history…') : t('This stream isn’t among the ones known for {name}.', { name: d.name })}</p>
+              <button class="btn btn-quiet" onClick={onClose}><Icon name="arrow-left" size={18} /> {t('Back')}</button>
+            </section>
+          )
+        ) : (
+          <RevealStack key={tab}>
+            {tab === 'overview' ? <OverviewTab {...x} />
+              : tab === 'streams' ? <StreamsTab {...x} />
+              : tab === 'games' ? <GamesTab {...x} />
+              : tab === 'stats' ? <StatsTab {...x} />
+              : <ClipsTab {...x} c={c} />}
+            {h.data && !h.data.known && <p class="sr-small sr-unknown wide">{t('No earlier history was found for this channel.')}</p>}
+          </RevealStack>
+        )}
       </div>
-      <StreamSheet d={d} s={open} colorOf={colorOf} onClose={() => setOpen(null)} />
     </div>
   );
 }

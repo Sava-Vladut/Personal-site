@@ -8,7 +8,7 @@ import { compact } from '../../lib/twitch';
 import { ChartCard, CountUp, LegendItem, tipProps, useWidth } from '../../components/charts';
 import { Icon } from '../../components/icons';
 import { LOCALE, t } from '../../lib/i18n';
-import { C, DAY, Delta, HOUR, Key, RangeLinks, SectionHead, Tip, change, day, fixed, fullDay, hm, kilo, longDay, num, signed, tracked, type Ctx } from './shared';
+import { C, DAY, HOUR, Key, RangeLinks, SectionHead, Tile, Tip, change, day, fixed, fullDay, hm, kilo, longDay, num, signed, tracked, type Ctx } from './shared';
 
 export function OverviewTab(x: Ctx) {
   const { d, a } = x;
@@ -38,17 +38,6 @@ export function OverviewTab(x: Ctx) {
       )}
       {(d.clips?.length ?? 0) > 0 && <PopularClips {...x} />}
     </>
-  );
-}
-
-/** A figure as TwitchTracker sets it: the number big and on the right, its arrow against the range before, its name in its colour. */
-function Tile({ label, value, delta, vs, color, sub, k }: { label: string; value: ComponentChildren; delta?: number | null; vs?: string; color: string; sub?: ComponentChildren; k: number }) {
-  return (
-    <div class="sr-tile" style={{ '--c': color, '--k': k }}>
-      <b>{value}{delta !== undefined && <Delta v={delta} vs={vs} />}</b>
-      <small>{label}</small>
-      {sub && <span>{sub}</span>}
-    </div>
   );
 }
 

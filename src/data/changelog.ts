@@ -11,6 +11,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.218.0',
+    date: '2026-12-02',
+    changes: [
+      'Streamer stats: a stream now opens on its own page, like TwitchTracker’s, instead of a sheet. The back button returns to the tab, and Older and Newer step through the streams.',
+      'A stream’s page has six figures: duration, average and peak viewers, hours watched, followers gained and followers an hour. Then come when it started and ended, and a chart of its viewers with the max and average marked, a line at each game change, followers gained as bars, and a dot for each title change.',
+      'It also lists the stream’s title changes and the games played, with each game’s share and viewers. Beside them are the VOD (or the channel’s past broadcasts once Twitch lets the VOD go) and the clips made during the stream.',
+      'Live streams now record followers and title changes as they go, so streams from now on show them on the chart.',
+      'The year and month labels on the Streams calendar no longer overlap, and they read clearly in dark mode.',
+    ],
+  },
+  {
     version: '1.217.0',
     date: '2026-12-02',
     changes: [

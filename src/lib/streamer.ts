@@ -21,8 +21,10 @@ export interface Stream {
   /** viewers, when the server recorded this stream */
   avg?: number;
   peak?: number;
-  /** [minutes from the start, viewers] */
-  curve?: [number, number][];
+  /** [minutes from the start, viewers, followers then (when the recorder had them)] */
+  curve?: [number, number, number?][];
+  /** the title each time it changed, [when, title], when the recorder saw it */
+  titles?: [number, string][];
   /** the VOD's views on Twitch */
   views?: number;
   /** followers gained over it, from SullyGnome */
@@ -73,6 +75,8 @@ export interface Streamer {
   trackerDays?: [number, number | null, number | null, number | null, number | null, (number | null)?, (number | null)?][];
   /** the 100 most-watched clips of all time, biggest first */
   clips?: Clip[];
+  /** the month's most-watched clips that aren't among those, so a recent stream has its clips */
+  recentClips?: Clip[];
   /** the last 30 days */
   summary: Summary | null;
   /** whether the server can be asked for this channel's whole history */
@@ -328,6 +332,47 @@ export function watchedIn(s: Stream, a: number, b: number): number | null {
     part += c[i][1] * Math.max(0, Math.min(b, p1) - Math.max(a, p0));
   }
   return all ? whole * (part / all) : whole * ((b - a) / len);
+}
+
+/** Followers gained over a stream: SullyGnome's count, else the recorder's (the count at its last point less its first). */
+export function followersOver(s: Stream): number | null {
+  if (s.fol !== undefined) return s.fol;
+  const f = (s.curve ?? []).map((p) => p[2]).filter((n): n is number => typeof n === 'number');
+  return f.length > 1 ? f[f.length - 1] - f[0] : null;
+}
+
+/** how long after a stream a clip made from its VOD still counts as its own */
+const CLIP_AFTER = 15 * MIN;
+
+/** The clips made during a stream (or just after, from its VOD) among the ones known, most-watched first. */
+export function clipsDuring(d: Streamer, s: Stream): Clip[] {
+  const seen = new Set<string>();
+  const out: Clip[] = [];
+  for (const c of [...(d.clips ?? []), ...(d.recentClips ?? [])]) {
+    if (c.at < s.start || c.at > s.end + CLIP_AFTER || seen.has(c.slug)) continue;
+    seen.add(c.slug);
+    out.push(c);
+  }
+  return out.sort((a, b) => b.views - a.views);
+}
+
+/** A game of one stream: how long it was on, when it first came on, and how many watched it (null when not recorded). */
+export interface Played { id: string; ms: number; first: number; avg: number | null }
+
+/** A stream's games, each once, in the order they were first played. */
+export function playedIn(s: Stream): Played[] {
+  const by = new Map<string, Played>();
+  for (const [g, at, ms] of s.segs) {
+    const p = by.get(g) ?? { id: g, ms: 0, first: s.start + at, avg: null };
+    p.ms += ms;
+    by.set(g, p);
+  }
+  // each game's viewers: the points of the line while it was on
+  for (const p of by.values()) {
+    const v = (s.curve ?? []).filter(([m]) => s.segs.some(([g, at, ms]) => g === p.id && m * MIN >= at && m * MIN < at + ms)).map((x) => x[1]);
+    if (v.length) p.avg = Math.round(v.reduce((a, b) => a + b, 0) / v.length);
+  }
+  return [...by.values()];
 }
 
 export interface GameRow {

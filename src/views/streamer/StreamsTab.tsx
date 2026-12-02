@@ -106,7 +106,8 @@ function CalYear({ year, from, to, byKey, value, level, metric, played, named }:
   const [ref, W] = useWidth();
   const jan1 = new Date(year, 0, 1).getTime();
   const mon = unitStart(jan1, 'week');
-  const L = 30, T = 16;
+  // the year on a row of its own, the months under it, then the days: no label sits on another
+  const L = 30, T = 36;
   const cols = 54;
   const cell = Math.max(5, Math.min(16, Math.floor((W - L) / cols)));
   const gap = cell >= 10 ? 2 : 1;
@@ -166,8 +167,8 @@ function CalYear({ year, from, to, byKey, value, level, metric, played, named }:
       {W > 0 && (
         <svg width={w} height={h} role="img" aria-label={t('Streams in {year}', { year: String(year) })}
           onPointerMove={over} onPointerDown={down} onPointerLeave={(e: PointerEvent) => e.pointerType === 'mouse' && hideTip()}>
-          <text x={0} y={11} class="tick sr-cal-y">{year}</text>
-          {months.map(({ m, col }) => col >= 0 && col < cols - 2 && <text x={L + col * cell} y={11} class="tick">{monthShort(year, m)}</text>)}
+          <text x={0} y={15} class="sr-cal-y">{year}</text>
+          {months.map(({ m, col }) => col >= 0 && col < cols - 2 && <text x={L + Math.max(0, col) * cell} y={T - 6} class="tick">{monthShort(year, m)}</text>)}
           {[0, 2, 4].map((row) => <text x={0} y={T + row * cell + cell - 2} class="tick sr-cal-wd">{WEEKDAYS[row]}</text>)}
           {days.map((x) => {
             const v = x.p ? value(x.p) : null;

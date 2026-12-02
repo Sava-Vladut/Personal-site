@@ -75,6 +75,8 @@ const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 const now = Date.now();
 const box = (id) => `https://static-cdn.jtvnw.net/ttv-boxart/${id}-52x72.jpg`;
 const games = { 1: ['Just Chatting', box(1)], 2: ['Path of Exile', box(2)], 3: ['World of Warcraft', null] };
+/** the start of yesterday's stream, the one with the most recorded */
+const yesterday = now - DAY - 8 * HOUR;
 
 function report({ live }) {
   const streams = [];
@@ -90,6 +92,11 @@ function report({ live }) {
       ...(recorded ? { avg: 5000 + k * 37, peak: 7000 + k * 51, curve: [[0, 4000], [60, 6000], [120, 5500]] } : {}),
       ...(k < 40 ? { views: 1000 + k } : {}),
     });
+    // yesterday's was recorded with its followers along it and a title change
+    if (k === 1) Object.assign(streams.at(-1), {
+      curve: [[0, 4000, 900000], [60, 6000, 900020], [120, 5500, 900015], [180, 5800, 900040]],
+      titles: [[start, 'First title'], [start + 90 * MIN, 'Second title']],
+    });
   }
   return {
     login: 'alpha', name: 'Alpha', avatar: 'https://example.test/a.png', banner: live ? 'https://example.test/banner.jpg' : null, bio: 'Hello there',
@@ -98,6 +105,7 @@ function report({ live }) {
     mining: false, now, recordingSince: now - 20 * DAY, vodsMissing: false, streams, games,
     followerDays: Array.from({ length: 20 }, (_, i) => [Math.floor((now - (19 - i) * DAY) / DAY) * DAY, 950000 + i * 90]),
     trackerDays: [[Math.floor(now / DAY) * DAY, 114, 5663, 7888, 951768, 221331, 2346]],
+    recentClips: [{ slug: 'r1', title: 'Big moment', views: 1200, at: yesterday + 2 * HOUR, game: '2', secs: 25, thumb: 'https://example.test/r.jpg' }],
     clips: Array.from({ length: 12 }, (_, i) => ({ slug: `c${i}`, title: i === 3 ? '' : `Clip ${i}`, views: 90000 - i * 7000, at: Date.UTC(2017 + (i % 9), i % 12, 3), game: i % 3 ? '2' : '1', secs: 30, thumb: i % 4 ? 'https://example.test/t.jpg' : null })),
     summary: { avg: 5663, peak: 7888, hoursWatched: 221331, minutes: 2346, followers: -371, followersTotal: 951768, rank: 114 },
     history: true,
@@ -209,9 +217,9 @@ test('the overview: the header, eight figures, the career, the latest streams, t
   const first = p.$$('.sr-block .chart-sub').map((x) => x.textContent).find((x) => /since/.test(x));
   assert.match(first, /2023/);
 
-  // a stream opens in its sheet
-  await p.click('.sr-rs');
-  assert.ok(p.$('.sr-detail'), 'the stream’s sheet');
+  // a stream opens on its own page, in the address so the back button closes it
+  await p.click(p.$$('.sr-rs')[1]);
+  assert.match(p.window.location.hash, new RegExp(`stream=${yesterday}`));
 
   // the chevron goes to the tab with more of it
   let to = null;
@@ -272,4 +280,57 @@ test('a channel SullyGnome doesn’t know still reads, and says so', async () =>
   assert.deepEqual(p.errors, []);
   assert.deepEqual(badText(p.document), []);
   assert.match(p.document.body.textContent, /No earlier history was found/);
+});
+
+test('a stream’s own page: six figures, the chart with its games, followers and titles, its titles, games, video and clips', async () => {
+  for (const width of [375, 1300]) for (const live of [false, true]) {
+    const p = await open(`channel=alpha&tab=streams&stream=${yesterday}`, { width, live });
+    const at = `at ${width}${live ? ', live' : ''}`;
+    assert.deepEqual(p.errors, [], at);
+    assert.deepEqual(badText(p.document), [], at);
+    assert.ok(p.$('.sr-sp'), `the stream’s page, ${at}`);
+    assert.equal(p.$('.sr-tabs [aria-selected="true"]').textContent, 'Streams', 'the header stays, on the tab it came from');
+    const tiles = p.$$('.sr-sp-sum .sr-tile b').map((b) => b.textContent);
+    assert.equal(tiles.length, 6, at);
+    assert.equal(tiles[0], '5h00m', 'the duration');
+    assert.equal(tiles[4], '+40', 'followers gained along the line');
+    assert.equal(tiles[5], '+8', 'and an hour');
+    assert.match(p.$('.sr-sp-when').textContent, /Started.*Ended/);
+    const names = p.$$('.sr-sp-game text').map((x) => x.textContent);
+    assert.deepEqual(names, ['Just Chatting', 'Path of Exile'], 'each game named along its line');
+    assert.equal(p.$$('.sr-sp-game line').length, 1, 'a dashed line where the game changed');
+    assert.equal(p.$$('.sr-sp-gain').length, 2, 'followers gained between points');
+    assert.equal(p.$$('.sr-sp-loss').length, 1, 'and lost');
+    assert.equal(p.$$('.sr-sp-title-dot').length, 2, 'a dot for each title');
+    assert.match(p.$('.sr-sp-plot').textContent, /Max.*Avg/);
+    assert.deepEqual(p.$$('.sr-sp-titles li span').map((x) => x.textContent), ['First title', 'Second title']);
+    assert.equal(p.$$('.sr-sp-games li').length, 2);
+    assert.match(p.$('.sr-sp-games').textContent, /80%/, 'the game played most of it');
+    assert.equal(p.$('.sr-sp-video a.btn').getAttribute('href'), 'https://www.twitch.tv/videos/v1');
+    assert.deepEqual(p.$$('.sr-sp-clips .sr-clip').map((a) => a.getAttribute('href')), ['https://www.twitch.tv/alpha/clip/r1'], 'the month’s clip made during it');
+  }
+});
+
+test('a stream known only from SullyGnome says what’s missing; one that isn’t known says so', async () => {
+  const p = await open(`channel=alpha&stream=${Date.UTC(2023, 0, 2, 18)}`, { width: 375 });
+  assert.deepEqual(p.errors, []);
+  assert.deepEqual(badText(p.document), []);
+  assert.ok(p.$('.sr-sp'));
+  assert.match(p.$('.sr-sp-chart').textContent, /Only this stream’s totals are known/);
+  assert.match(p.$('.sr-sp-video').textContent, /no longer keeps/);
+  assert.equal(p.$('.sr-sp-titles'), null, 'no titles to show');
+  assert.match(p.$('.sr-sp-clips').textContent, /No popular clips/);
+
+  const gone = await open('channel=alpha&stream=12345', { width: 375 });
+  assert.match(gone.$('.sr-panel').textContent, /isn’t among the ones known/);
+});
+
+test('from a stream to the one before it, and back to the tab', async () => {
+  const p = await open(`channel=alpha&tab=streams&stream=${yesterday}`, { width: 1300 });
+  const [older] = p.$$('.sr-sp-nav button');
+  await p.click(older);
+  assert.match(p.window.location.hash, new RegExp(`stream=${now - 2 * DAY - 8 * HOUR}`));
+  await p.click('.sr-sp-back');
+  assert.doesNotMatch(p.window.location.hash, /stream=/);
+  assert.match(p.window.location.hash, /tab=streams/);
 });

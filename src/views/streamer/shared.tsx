@@ -1,13 +1,10 @@
 // What the tabs of Streamer stats share: the ranges, number and date helpers, the tooltip, the range pill, section
-// heads, and the sheet a stream opens in.
+// heads and the tiles.
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
-import { formatDate, keyOf, shortDate, timeLabel } from '../../lib/dates';
-import { gameName, hours, watchedIn, type Analysis, type Period, type Stream, type Streamer as Data } from '../../lib/streamer';
+import { formatDate, keyOf, shortDate } from '../../lib/dates';
+import type { Analysis, Period, Stream, Streamer as Data } from '../../lib/streamer';
 import { compact } from '../../lib/twitch';
-import { tipProps, useWidth } from '../../components/charts';
 import { Icon } from '../../components/icons';
-import { Sheet } from '../../components/Sheet';
 import { LOCALE, t } from '../../lib/i18n';
 
 export const MIN = 60_000;
@@ -131,6 +128,17 @@ export function Delta({ v, vs }: { v: number | null; vs?: string }) {
   return <em class={`sr-delta ${p > 0 ? 'up' : 'down'}`} title={vs}>{p > 0 ? '▲' : '▼'} {Math.abs(p)}%</em>;
 }
 
+/** A figure as TwitchTracker sets it: the number big and on the right, its arrow against the range before, its name in its colour. */
+export function Tile({ label, value, delta, vs, color, sub, k }: { label: string; value: ComponentChildren; delta?: number | null; vs?: string; color: string; sub?: ComponentChildren; k: number }) {
+  return (
+    <div class="sr-tile" style={{ '--c': color, '--k': k }}>
+      <b>{value}{delta !== undefined && <Delta v={delta} vs={vs} />}</b>
+      <small>{label}</small>
+      {sub && <span>{sub}</span>}
+    </div>
+  );
+}
+
 /** The ranges as a row of small links: 7 days … All time. */
 export function RangeLinks({ r, onRange }: { r: Range; onRange: (id: string) => void }) {
   return (
@@ -179,98 +187,3 @@ export function SectionHead({ title, sub, to, onTab, children }: { title: string
 export const Key = ({ items }: { items: [string, string][] }) => (
   <p class="sr-key">{items.map(([color, label]) => <span><i style={{ background: color }} />{label}</span>)}</p>
 );
-
-/* ---------- one stream, in its sheet ---------- */
-
-export function StreamSheet({ d, s, colorOf, onClose }: { d: Data; s: Stream | null; colorOf: (g: string) => string; onClose: () => void }) {
-  // the sheet keeps showing its stream while it slides away
-  const last = useRef<Stream | null>(null);
-  if (s) last.current = s;
-  const x = s ?? last.current;
-  return (
-    <Sheet open={!!s} onClose={onClose} title={x ? longDay(x.start) : ''}>
-      {x && <StreamDetail d={d} s={x} colorOf={colorOf} />}
-    </Sheet>
-  );
-}
-
-/** One stream: its games along its length, each with when and how long, and its viewers when they were recorded. */
-function StreamDetail({ d, s, colorOf }: { d: Data; s: Stream; colorOf: (g: string) => string }) {
-  const len = Math.max(1, s.end - s.start);
-  const named = (g: string) => gameName(d, g);
-  return (
-    <div class="sr-detail">
-      <p class="sr-detail-when">
-        {s.live && <span class="tw-live" aria-hidden="true" />}
-        {timeLabel(s.start)}–{s.live ? t('now') : timeLabel(s.end)} · <b>{hours(len)}</b>
-        {s.end - s.start > DAY / 2 && keyOf(new Date(s.start)) !== keyOf(new Date(s.end)) && ` · ${t('ends {date}', { date: day(s.end) })}`}
-      </p>
-      {s.title && <p class="sr-detail-title">{s.title}</p>}
-      <div class="sr-strip big" aria-hidden="true">
-        {s.segs.map(([g, , ms]) => <i style={{ flexGrow: ms / len, background: colorOf(g) }} />)}
-      </div>
-      <ul class="sr-chapters">
-        {s.segs.map(([g, at, ms]) => (
-          <li>
-            {g && d.games[g]?.[1] ? <img class="sr-box" src={d.games[g][1]!} alt="" width={26} height={36} loading="lazy" /> : <span class="sr-box" style={{ '--c': colorOf(g) }}><Icon name="device-gamepad-2" size={14} /></span>}
-            <span class="sr-chapter-text">
-              <b><i class="sr-dot" style={{ background: colorOf(g) }} />{named(g)}</b>
-              <small>{timeLabel(s.start + at)}–{timeLabel(s.start + at + ms)}</small>
-            </span>
-            <span class="sr-game-h">{hours(ms)}</span>
-          </li>
-        ))}
-      </ul>
-      {s.curve && s.curve.length > 1 && <Curve s={s} />}
-      {s.avg !== undefined && (
-        <p class="sr-small">
-          {t('{avg} watching on average, {peak} at the peak', { avg: num(s.avg), peak: num(s.peak ?? s.avg) })}
-          {' · '}{t('{n} hours watched', { n: watchedH(watchedIn(s, s.start, s.end) ?? 0) })}
-        </p>
-      )}
-      {s.fol !== undefined && <p class="sr-small">{t('{n} followers over the stream', { n: signed(s.fol) })}</p>}
-      {s.views !== undefined && <p class="sr-small">{t('{n} views of the VOD', { n: num(s.views) })}</p>}
-      {s.vod && (
-        <a class="btn btn-quiet sr-vod" href={`https://www.twitch.tv/videos/${s.vod}`} target="_blank" rel="noopener">
-          <Icon name="player-play" size={18} /> {s.live ? t('Watch live') : t('Watch the VOD')}
-        </a>
-      )}
-    </div>
-  );
-}
-
-/** A stream's viewers over its length. */
-function Curve({ s }: { s: Stream }) {
-  const [ref, W] = useWidth();
-  const pts = s.curve!;
-  const H = 110, L = 38, R = 6, T = 8, B = 18;
-  const pw = Math.max(0, W - L - R), ph = H - T - B;
-  const span = Math.max(1, (s.end - s.start) / 60_000);
-  const max = Math.max(1, ...pts.map((p) => p[1]));
-  const x = (m: number) => L + Math.min(1, m / span) * pw;
-  const y = (v: number) => T + ph - (v / max) * ph;
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
-  return (
-    <div ref={ref} class="chart sr-curve">
-      {W > 0 && (
-        <svg width={W} height={H} role="img" aria-label={t('Viewers during the stream')}>
-          {[0, max].map((v) => (
-            <>
-              <line x1={L} x2={L + pw} y1={y(v)} y2={y(v)} class="grid" />
-              <text x={L - 6} y={y(v) + 4} class="tick" text-anchor="end">{compact(Math.round(v))}</text>
-            </>
-          ))}
-          <path d={line} class="tw-line" pathLength={1} />
-          {pts.map((p) => (
-            <g class="tw-col" {...tipProps(() => <Tip title={timeLabel(s.start + p[0] * 60_000)} rows={[[t('Watching'), num(p[1]), true]]} />, `${timeLabel(s.start + p[0] * 60_000)}: ${num(p[1])}`)}>
-              <rect x={x(p[0]) - pw / pts.length / 2} y={T} width={pw / pts.length} height={ph} fill="transparent" />
-              <line x1={x(p[0])} x2={x(p[0])} y1={T} y2={T + ph} class="tw-guide" />
-            </g>
-          ))}
-          <text x={L} y={H - 3} class="tick" text-anchor="start">{timeLabel(s.start)}</text>
-          <text x={L + pw} y={H - 3} class="tick" text-anchor="end">{timeLabel(s.end)}</text>
-        </svg>
-      )}
-    </div>
-  );
-}

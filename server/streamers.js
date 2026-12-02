@@ -39,12 +39,14 @@ const dayOf = (ms) => Math.floor(ms / DAY) * DAY;
 
 const BOX = 'boxArtURL(width: 52, height: 72)';
 const GAME = `game { id displayName ${BOX} }`;
+const CLIP = `slug title viewCount createdAt durationSeconds thumbnailURL(width: 480, height: 272) ${GAME}`;
 const CHANNEL = `query($login: String!) { user(login: $login) {
   id login displayName description createdAt profileImageURL(width: 150) bannerImageURL
   followers { totalCount } roles { isPartner isAffiliate } broadcastSettings { language }
   stream { id type createdAt title viewersCount ${GAME} }
   videos(first: 100, type: ARCHIVE, sort: TIME) { edges { node { id status title createdAt lengthSeconds viewCount ${GAME} } } }
-  clips(first: 100, criteria: { period: ALL_TIME, sort: VIEWS_DESC }) { edges { node { slug title viewCount createdAt durationSeconds thumbnailURL(width: 480, height: 272) ${GAME} } } }
+  clips(first: 100, criteria: { period: ALL_TIME, sort: VIEWS_DESC }) { edges { node { ${CLIP} } } }
+  recent: clips(first: 100, criteria: { period: LAST_MONTH, sort: VIEWS_DESC }) { edges { node { ${CLIP} } } }
 } }`;
 const USERS = `query($logins: [String!]) { users(logins: $logins) {
   id login displayName followers { totalCount } stream { id type createdAt title viewersCount ${GAME} }
@@ -82,11 +84,15 @@ export function record(store, u, t) {
     const gid = gameOf(store, s.game);
     let r = store.streams.find((x) => x.id === s.id);
     if (!r) store.streams.push((r = { id: s.id, start: Date.parse(s.createdAt) || t, end: t, title: '', s: [] }));
-    // one sample a poll: a page load just after a poll doesn't add another
+    // one sample a poll: a page load just after a poll doesn't add another; each with the follower count then, so a
+    // stream's followers can be told an interval at a time
     const last = r.s.at(-1);
-    if (!last || t - last[0] >= MIN) r.s.push([t, Math.max(0, s.viewersCount | 0), gid]), (changed = true);
+    if (!last || t - last[0] >= MIN) r.s.push([t, Math.max(0, s.viewersCount | 0), gid, Number.isFinite(n) ? n : null]), (changed = true);
     r.end = Math.max(r.end, t);
     r.title = String(s.title ?? r.title);
+    // the title each time it changed: [when, title]
+    r.titles ??= [];
+    if (r.titles.at(-1)?.[1] !== r.title) r.titles.push([t, r.title]), (changed = true);
   }
   for (const r of store.streams) if (r.end < t - THIN && !r.thin) thin(r), (changed = true);
   return changed;
@@ -100,7 +106,7 @@ function thin(r) {
   const seen = viewersOf(r);
   r.segs = segmentsOfSamples(r);
   if (seen.avg !== undefined) (r.avg = seen.avg), (r.peak = seen.peak);
-  r.s = (seen.curve ?? []).map(([m, v]) => [r.start + m * MIN, v, '']);
+  r.s = (seen.curve ?? []).map(([m, v, f]) => [r.start + m * MIN, v, '', f ?? null]);
   r.thin = 1;
 }
 
@@ -173,16 +179,24 @@ function segmentsOfSamples(r) {
   return out.filter((s, i) => s[2] > 0 || i === out.length - 1);
 }
 
+/**
+ * A recorded stream's viewers: its average, peak and a line of at most CURVE points, [minutes from the start, viewers,
+ * followers then] (the followers only where they were recorded with the samples), and its title changes.
+ */
 function viewersOf(r) {
   const v = r.s.map((x) => x[1]);
-  if (!v.length) return {};
+  const titles = r.titles?.length ? { titles: r.titles } : {};
+  if (!v.length) return titles;
   const step = Math.max(1, Math.ceil(r.s.length / CURVE));
   const curve = [];
   for (let i = 0; i < r.s.length; i += step) {
     const part = r.s.slice(i, i + step);
-    curve.push([Math.round((part[0][0] - r.start) / MIN), Math.round(part.reduce((s, x) => s + x[1], 0) / part.length)]);
+    const point = [Math.round((part[0][0] - r.start) / MIN), Math.round(part.reduce((s, x) => s + x[1], 0) / part.length)];
+    const f = part.findLast((x) => Number.isFinite(x[3]))?.[3];
+    if (f !== undefined) point.push(f);
+    curve.push(point);
   }
-  return { avg: r.avg ?? Math.round(v.reduce((a, b) => a + b, 0) / v.length), peak: r.peak ?? Math.max(...v), curve };
+  return { avg: r.avg ?? Math.round(v.reduce((a, b) => a + b, 0) / v.length), peak: r.peak ?? Math.max(...v), curve, ...titles };
 }
 
 /**
@@ -451,6 +465,9 @@ export function createStreamerHandler({ directory, channelsFile, sullyGnome = nu
     if (vodsOk) keepVods(store, user.videos.edges, t);
     if (tt) keepTracker(store, tt, t);
     const clips = clipsOf(store, user);
+    // the month's most-watched clips too, so a recent stream can show the clips made during it
+    const top = new Set(clips.map((c) => c.slug));
+    const recentClips = clipsOf(store, { clips: user.recent }).filter((c) => !top.has(c.slug));
     await chapters(store);
     await save(login, store);
     await trim();
@@ -459,7 +476,7 @@ export function createStreamerHandler({ directory, channelsFile, sullyGnome = nu
     const games = {};
     const streams = streamsOf(store, liveId);
     for (const s of streams) for (const [gid] of s.segs) if (gid && store.games[gid]) games[gid] = store.games[gid];
-    for (const c of clips) if (c.game && store.games[c.game]) games[c.game] = store.games[c.game];
+    for (const c of [...clips, ...recentClips]) if (c.game && store.games[c.game]) games[c.game] = store.games[c.game];
     const s = user.stream;
     return {
       login,
@@ -482,6 +499,7 @@ export function createStreamerHandler({ directory, channelsFile, sullyGnome = nu
       followerDays: store.followers,
       trackerDays: store.tracker ?? [],
       clips,
+      recentClips,
       summary: tt,
       history: !!sullyGnome,
     };

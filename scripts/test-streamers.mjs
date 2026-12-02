@@ -34,6 +34,11 @@ const twitch = {
       { node: { slug: 'Big', title: ' The big one ', viewCount: 9000, createdAt: '2019-05-01T12:00:00Z', durationSeconds: 30.4, thumbnailURL: 'https://example.test/big.jpg', game: { id: '4', displayName: 'Old Game', boxArtURL: null } } },
       { node: { slug: 'Small', title: 'Small', viewCount: 100, createdAt: '2026-01-01T12:00:00Z', durationSeconds: 12, thumbnailURL: null, game: RPG } },
     ] },
+    // the month's: one already among the all-time ones, one made during the live stream
+    recent: { edges: [
+      { node: { slug: 'Small', title: 'Small', viewCount: 100, createdAt: '2026-01-01T12:00:00Z', durationSeconds: 12, thumbnailURL: null, game: RPG } },
+      { node: { slug: 'Fresh', title: 'Fresh', viewCount: 40, createdAt: iso(liveSince + 10 * MIN), durationSeconds: 20, thumbnailURL: null, game: GTA } },
+    ] },
   },
   moments: {
     v1: [[0, HOUR, CHAT], [HOUR, 3 * HOUR, RPG]],
@@ -125,16 +130,23 @@ test('a report has the channel, its streams with their games, and TwitchTracker�
   assert.deepEqual(body.clips[0], { slug: 'Big', title: 'The big one', views: 9000, at: Date.UTC(2019, 4, 1, 12), game: '4', secs: 30, thumb: 'https://example.test/big.jpg' });
   assert.deepEqual(body.games['4'], ['Old Game', null], 'the games of the clips come along');
   assert.deepEqual(body.trackerDays, [[Date.UTC(2026, 9, 22), 9, 450, 900, 1234, 4500, 600]]);
+  assert.deepEqual(body.recentClips.map((c) => c.slug), ['Fresh'], 'the month’s clips come along, without the ones already there');
+  assert.deepEqual(live.curve, [[60, 500, 1234]], 'each point of the viewer line has the follower count then');
+  assert.deepEqual(live.titles, [[now, 'Live!']]);
 });
 
 test('a finished stream is thinned to its viewer line, keeping its games, average and peak', async () => {
   const { record } = await import('../server/streamers.js');
   const store = { v: 1, login: 'x', id: null, name: 'x', seen: 0, since: 0, followers: [], streams: [], games: {}, vods: {} };
   const start = now - 10 * DAY;
-  const u = (t, v, g) => ({ id: '1', followers: { totalCount: 5 }, stream: { id: 's', type: 'live', createdAt: iso(start), title: 'T', viewersCount: v, game: g } });
-  // 100 samples, 5 minutes apart: chatting at 10 viewers, then the RPG at 30, one spike to 500
-  for (let i = 0; i < 100; i++) record(store, u(0, i === 70 ? 500 : i < 50 ? 10 : 30, i < 50 ? CHAT : RPG), start + i * 5 * MIN);
+  const u = (i, v, g) => ({ id: '1', followers: { totalCount: 5 + i }, stream: { id: 's', type: 'live', createdAt: iso(start), title: i < 30 ? 'T' : 'T2', viewersCount: v, game: g } });
+  // 100 samples, 5 minutes apart: chatting at 10 viewers, then the RPG at 30, one spike to 500; a follower a sample,
+  // and the title changed once
+  for (let i = 0; i < 100; i++) record(store, u(i, i === 70 ? 500 : i < 50 ? 10 : 30, i < 50 ? CHAT : RPG), start + i * 5 * MIN);
   const before = streamsOf(store)[0];
+  assert.deepEqual(before.titles, [[start, 'T'], [start + 30 * 5 * MIN, 'T2']]);
+  assert.equal(before.curve.length, 34);
+  assert.deepEqual(before.curve[1], [15, 10, 10], 'a point keeps the last follower count of the samples it stands for');
   record(store, { id: '1', followers: { totalCount: 5 }, stream: null }, now); // a later look, the channel offline
   const r = store.streams[0];
   assert.equal(r.thin, 1);
@@ -143,6 +155,8 @@ test('a finished stream is thinned to its viewer line, keeping its games, averag
   assert.equal(after.avg, before.avg);
   assert.equal(after.peak, 500);
   assert.deepEqual(after.segs, before.segs);
+  assert.deepEqual(after.curve, before.curve, 'the thinned line keeps its follower counts');
+  assert.deepEqual(after.titles, before.titles, 'and the title changes');
   assert.ok(store.streams.length >= 1, 'old streams are no longer thrown away');
 });
 
@@ -517,4 +531,30 @@ test('the whole channel adds up: hours, its biggest crowd, games and days live; 
   assert.equal(lib.boxArt('https://static-cdn.jtvnw.net/ttv-boxart/1-52x72.jpg', 144, 192), 'https://static-cdn.jtvnw.net/ttv-boxart/1-144x192.jpg');
   assert.equal(lib.boxArt('https://static-cdn.jtvnw.net/ttv-boxart/32982_IGDB-52x72.jpg?x=1', 90, 120), 'https://static-cdn.jtvnw.net/ttv-boxart/32982_IGDB-90x120.jpg');
   assert.equal(lib.boxArt(null, 1, 1), null);
+});
+
+test('one stream: its followers, the clips made during it and its games, each once', () => {
+  const start = Date.UTC(2026, 10, 29, 17);
+  const s = {
+    start, end: start + 3 * HOUR, title: 'B',
+    segs: [['1', 0, HOUR], ['2', HOUR, HOUR], ['1', 2 * HOUR, HOUR]],
+    // a point every half hour; the follower counts only from the second on
+    curve: [[0, 100], [30, 100, 500], [60, 300, 510], [90, 300, 508], [120, 200, 520], [150, 200, 530]],
+  };
+  assert.equal(lib.followersOver(s), 30, 'the last count less the first');
+  assert.equal(lib.followersOver({ ...s, fol: 12 }), 12, 'SullyGnome’s count when there is one');
+  assert.equal(lib.followersOver({ ...s, curve: [[0, 1]] }), null);
+
+  const clip = (slug, at, views) => ({ slug, title: slug, views, at, game: '1', secs: 20, thumb: null });
+  const d = {
+    clips: [clip('before', start - MIN, 900), clip('during', start + HOUR, 50), clip('vod', start + 3 * HOUR + 10 * MIN, 70)],
+    recentClips: [clip('during', start + HOUR, 50), clip('new', start + 2 * HOUR, 400), clip('late', start + 4 * HOUR, 5)],
+  };
+  assert.deepEqual(lib.clipsDuring(d, s).map((c) => c.slug), ['new', 'vod', 'during'], 'most-watched first, each once');
+
+  const played = lib.playedIn(s);
+  assert.deepEqual(played.map((p) => [p.id, p.ms, p.first]), [['1', 2 * HOUR, start], ['2', HOUR, start + HOUR]]);
+  assert.equal(played[0].avg, 150, 'the points while game 1 was on: 100, 100, 200, 200');
+  assert.equal(played[1].avg, 300);
+  assert.equal(lib.playedIn({ ...s, curve: undefined })[0].avg, null);
 });
