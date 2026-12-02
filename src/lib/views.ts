@@ -31,6 +31,7 @@ const loaders: Record<RouteName, () => Promise<View>> = {
   tiktok: () => import('../views/Tiktok').then((m) => m.Tiktok),
   workout: () => import('../views/Workout').then((m) => m.Workout),
   pushups: () => import('../views/Pushups').then((m) => m.Pushups),
+  advent: () => import('../views/Advent').then((m) => m.Advent),
   training: () => import('../views/Training').then((m) => m.Training),
   intro: () => import('../views/Intro').then((m) => m.Intro),
 };

@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.216.0',
+    date: '2026-12-02',
+    changes: [
+      'New in Workout: Push-up Advent, a Christmas calendar with a door of push-ups for each day from 1 to 24 December, 1,000 in all.',
+      'A door closes itself once that day’s push-ups reach its number, whether the camera counted them, they were in a workout, or you ticked the door yourself. Missed days can still be caught up.',
+    ],
+  },
+  {
     version: '1.215.0',
     date: '2026-12-01',
     changes: [

@@ -1498,13 +1498,14 @@ test('the wheel keeps your order, hidden places and groups, and new places still
   assert.deepEqual(plain(saved.kids.learn), ['traps', 'laws', 'friends', 'seduction'], 'new places land in their usual group, which turns up too');
   assert.deepEqual(plain(saved.hidden), ['repos']);
   assert.deepEqual(plain(Object.keys(saved.groups)), ['gwork']);
-  assert.deepEqual(ids(mod.treeOf(saved)), ['journal', ['gwork', ['media']], 'people', ['fitness', ['workout', 'pushups']], ['insights', ['stats', 'twitch', 'training', 'glops', 'cardwars']], ['learn', ['traps', 'laws', 'friends', 'seduction']], ['stream', ['streamer', 'chatlogs']], ['extras', ['status', 'countdown']], 'settings']);
+  assert.deepEqual(ids(mod.treeOf(saved)), ['journal', ['gwork', ['media']], 'people', ['fitness', ['workout', 'pushups', 'advent']], ['insights', ['stats', 'twitch', 'training', 'glops', 'cardwars']], ['learn', ['traps', 'laws', 'friends', 'seduction']], ['stream', ['streamer', 'chatlogs']], ['extras', ['status', 'countdown']], 'settings']);
   const loose = mod.normalize({ ...mod.defaultLayout(), top: ['stats', ...mod.defaultLayout().top], kids: { insights: ['glops'] } });
   assert.equal(mod.treeOf(loose)[0].hue, 'hope-interest', 'a place taken out of its group keeps the group’s colour');
 
-  // on a computer the push-up counter is off the wheel, and Workout, with only Workouts left in it, is just Workouts
+  // on a computer the push-up counter is off the wheel; with it and the advent calendar hidden, Workout, with only Workouts left in it, is just Workouts
   computer = true;
-  const desk = mod.treeOf(mod.defaultLayout());
+  assert.deepEqual(ids(mod.treeOf(mod.defaultLayout())).find((n) => n[0] === 'fitness'), ['fitness', ['workout', 'advent']]);
+  const desk = mod.treeOf({ ...mod.defaultLayout(), hidden: ['advent'] });
   assert.ok(!JSON.stringify(ids(desk)).includes('pushups'));
   const fit = desk.find((n) => n.id === 'workout');
   assert.ok(fit && !fit.kids && fit.to === 'workout' && fit.hue === 'hope-interest', 'Workouts takes the group’s spot and colour');
@@ -1542,10 +1543,10 @@ test('the wheel keeps your order, hidden places and groups, and new places still
   const regrouped = await reload(before({ top: ['journal', 'people', 'workout', 'media', 'insights', 'settings'], kids: { insights: ['stats', 'training'] } }));
   assert.ok(!regrouped.top.includes('workout'));
   assert.equal(regrouped.top.indexOf('fitness'), 2);
-  assert.deepEqual(plain(regrouped.kids.fitness), ['workout', 'pushups']);
+  assert.deepEqual(plain(regrouped.kids.fitness), ['workout', 'pushups', 'advent']);
   const kept = await reload(before({ top: ['journal', 'gme', 'insights', 'settings'], kids: { gme: ['workout', 'people'] }, groups: { gme: { name: 'Me', icon: 'star', hue: 'joy' } } }));
   assert.deepEqual(plain(kept.kids.gme), ['workout', 'people'], 'Workout stays in a group you put it in');
-  assert.deepEqual(plain(kept.kids.fitness), ['pushups']);
+  assert.deepEqual(plain(kept.kids.fitness), ['pushups', 'advent']);
 });
 
 test('book and picture searches give up on a stalled request with a readable message', async () => {

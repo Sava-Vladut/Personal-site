@@ -27,6 +27,7 @@ export const WHEEL: WheelNode[] = [
     kids: [
       { id: 'workout', name: t('Workouts'), sub: t('Train for power: your workouts, the exercises in them and your body weight'), icon: 'barbell', to: 'workout' },
       { id: 'pushups', name: t('Push-up counter'), sub: t('Your camera counts your push-ups as you do them'), icon: 'camera', to: 'pushups' },
+      { id: 'advent', name: t('Push-up Advent'), sub: t('A door of push-ups a day until Christmas'), icon: 'christmas-tree', to: 'advent' },
     ],
   },
   // everything that's numbers about you, in one place

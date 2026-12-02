@@ -2,7 +2,7 @@
 // while the page is in view, how sets and numbers are written, and starting a workout.
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { imageOf, useExercises } from '../../lib/exercises';
+import { findExercise, imageOf, loadExercises, useExercises } from '../../lib/exercises';
 import {
   behindOf, blankSet, MAX_ITEMS, MAX_SETS, repPower, setPower, sinceOf, snapOf, streakOf, undone, weightOn,
   type Item, type Kind, type Move, type Routine, type Snap, type WSet, type Workout,
@@ -298,6 +298,20 @@ export function itemOf(m: Move, last: WSet[] | undefined, live: boolean): Item {
   const sets = live ? Array.from({ length: n }, () => blankSet(m.kind))
     : last ? last.map(undone) : Array.from({ length: n }, planned);
   return { move: snapOf(m), sets, pair: m.pair, rest: REST[m.kind], note: '' };
+}
+
+/** Keeps push-ups done on their own (counted by the camera, or ticked on the advent calendar) as a short workout, a set for each number. */
+export async function savePushups(reps: number[], start: number, end: number, bw: number) {
+  const move = findExercise(await loadExercises(), 'Pushups');
+  if (!move) throw new Error('no push-ups in the exercise list');
+  const now = Date.now();
+  const w: Workout = {
+    id: uid(), plan: null, name: t('Push-ups'), icon: 'gymnastics', target: 0, bw, start, end,
+    items: [{ ...itemOf(move, undefined, true), sets: reps.map((n) => ({ ...blankSet(move.kind), reps: n, done: true })) }],
+    feel: 0, note: '', created: now, updated: now,
+  };
+  await saveWorkout(w);
+  return w;
 }
 
 /** A plan's name, or what it's called before it has one. */

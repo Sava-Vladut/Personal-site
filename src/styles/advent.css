@@ -1,0 +1,81 @@
+/* The Christmas push-up advent calendar (views/Advent.tsx): a red card with falling snow on top, then the 24 doors.
+   The page's accent is Christmas red; done doors turn green. */
+
+.av-page { --av-red: color-mix(in oklab, var(--emo-anger) 82%, #000); --av-green: var(--emo-calm-safety); }
+
+.av-hero {
+  position: relative; overflow: hidden; display: grid; gap: 10px; padding: 16px; border: 0; color: var(--on-color);
+  background: linear-gradient(140deg, var(--av-red), color-mix(in oklab, var(--emo-anger) 48%, #000));
+}
+.av-hero > * { position: relative; }
+.av-tree { position: absolute; right: -14px; bottom: -18px; opacity: 0.16; pointer-events: none; }
+/* snow: two sheets of dots drifting down at different speeds */
+.av-snow, .av-snow::after {
+  position: absolute; inset: -120px 0 0; content: ''; pointer-events: none; opacity: 0.55;
+  background-image:
+    radial-gradient(2px 2px at 14px 22px, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 62px 78px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 98px 40px, #fff 50%, transparent 51%);
+  background-size: 120px 120px;
+  animation: av-fall 9s linear infinite;
+}
+.av-snow::after { inset: 0; background-size: 80px 120px; background-position: 30px 60px; opacity: 0.6; animation-duration: 15s; }
+@keyframes av-fall { to { transform: translateY(120px); } }
+
+.av-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--text-xs); font-weight: var(--w-bold); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85;
+}
+.av-big { display: flex; align-items: baseline; gap: 8px; }
+.av-big-n { font: var(--w-bold) 44px/1 var(--sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.av-big-of { font-size: var(--text-base); font-weight: var(--w-medium); opacity: 0.9; }
+.av-bar { height: 8px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.22); overflow: hidden; }
+.av-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--on-color); transition: width var(--dur-3) var(--ease); }
+.av-sub { font-size: var(--text-m); font-weight: var(--w-medium); opacity: 0.9; font-variant-numeric: tabular-nums; }
+.av-line { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-weight: var(--w-medium); }
+.av-line svg { flex: none; }
+.av-go { margin-top: 4px; background: var(--on-color); color: var(--av-red); font-weight: var(--w-bold); }
+@media (hover: hover) { .av-go:hover { background: rgb(255 255 255 / 0.9); color: var(--av-red); } }
+
+/* ---------- the doors ---------- */
+
+.av-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+@media (min-width: 720px) { .av-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; } }
+
+.av-door {
+  position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; min-width: 0;
+  aspect-ratio: 1 / 1.1; padding: 18px 4px 6px; border-radius: var(--r-l); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease);
+}
+.av-door:active:not(:disabled) { transform: scale(0.96); }
+.av-day {
+  position: absolute; top: 6px; left: 6px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px;
+  border-radius: var(--r-pill); background: var(--av-red); color: var(--on-color);
+  font-size: var(--text-s); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; line-height: 1;
+}
+.av-gift { position: absolute; top: 8px; right: 8px; color: var(--av-red); }
+.av-reps { font: var(--w-bold) var(--text-xl)/1 var(--sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.av-unit { font-size: var(--text-xs); font-weight: var(--w-medium); color: var(--ink-3); line-height: 1; }
+
+/* done: green, the number crossed out like on the list */
+.av-door.is-done { background: color-mix(in oklab, var(--av-green) 14%, var(--surface)); border-color: color-mix(in oklab, var(--av-green) 35%, var(--line)); }
+.av-door.is-done .av-day { background: var(--av-green); }
+.av-door.is-done .av-reps { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--av-red); text-decoration-thickness: 2px; }
+/* today: the red door */
+.av-door.is-today { background: var(--av-red); border-color: transparent; color: var(--on-color); box-shadow: 0 0 0 3px color-mix(in oklab, var(--emo-anger) 30%, transparent); }
+.av-door.is-today .av-day { background: var(--on-color); color: var(--av-red); }
+.av-door.is-today .av-unit, .av-door.is-today .av-gift { color: inherit; opacity: 0.85; }
+/* gone by, not done: still waiting */
+.av-door.is-missed { border-style: dashed; border-color: color-mix(in oklab, var(--emo-anger) 55%, var(--line)); }
+/* still to come */
+.av-door.is-ahead { cursor: default; background: var(--surface-2); color: var(--ink-3); }
+.av-door.is-ahead .av-day { background: color-mix(in oklab, var(--av-red) 55%, var(--surface-2)); }
+
+.av-sheet { display: grid; justify-items: center; gap: 10px; padding: 8px 0 4px; text-align: center; }
+.av-sheet p { margin: 0; }
+.av-sheet-n { font: var(--w-bold) var(--text-2xl)/1.1 var(--sans); letter-spacing: -0.02em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .av-snow, .av-snow::after { animation: none; }
+}

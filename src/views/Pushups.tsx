@@ -4,16 +4,15 @@
 // of that workout.
 import { useMemo, useState } from 'preact/hooks';
 import { addDays, dayLabel, startOfWeek, todayKey } from '../lib/dates';
-import { blankSet, dayOf, type Workout as Done } from '../lib/fitness';
-import { findExercise, loadExercises } from '../lib/exercises';
+import { dayOf, type Workout as Done } from '../lib/fitness';
 import { pushupReps } from '../lib/pushups';
 import { onComputer } from '../lib/desktop';
-import { saveWorkout, toast, uid, useReady, useSettings, useWorkouts } from '../lib/store';
+import { toast, useReady, useSettings, useWorkouts } from '../lib/store';
 import { count, t } from '../lib/i18n';
 import { Icon, type UiName } from '../components/icons';
 import { PageHead } from '../components/PageHead';
 import { PushupCounter, unlockSound } from '../components/workout/PushupCounter';
-import { itemOf, useBodyWeight, useWorkoutAccent, WORKOUT_WORLD } from '../components/workout/shared';
+import { savePushups, useBodyWeight, useWorkoutAccent, WORKOUT_WORLD } from '../components/workout/shared';
 import '../styles/workout.css';
 
 interface Session { w: Done; reps: number[]; total: number }
@@ -51,14 +50,7 @@ export function Pushups(_: { id: string; query: URLSearchParams }) {
   const save = async (counted: number[], start: number) => {
     const reps = counted.reduce((a, b) => a + b, 0);
     try {
-      const move = findExercise(await loadExercises(), 'Pushups');
-      if (!move) throw new Error('no push-ups in the exercise list');
-      const now = Date.now();
-      await saveWorkout({
-        id: uid(), plan: null, name: t('Push-ups'), icon: 'gymnastics', target: 0, bw, start, end: now,
-        items: [{ ...itemOf(move, undefined, true), sets: counted.map((n) => ({ ...blankSet(move.kind), reps: n, done: true })) }],
-        feel: 0, note: '', created: now, updated: now,
-      });
+      await savePushups(counted, start, Date.now(), bw);
     } catch {
       return toast(t('Couldn’t save the push-ups. Try again.'));
     }

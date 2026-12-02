@@ -296,3 +296,14 @@ test('a workout’s push-up sets are read out of it, done ones only', () => {
   const w = { items: [item('Pushups', 'body', [[15, true], [12, true], [10, false]]), item('Bench', 'weight', [[8, true]]), item('Push-Up_Wide', 'body', [[9, true], [null, true]])] };
   assert.deepEqual(plain(p.pushupReps(w)), [15, 12, 9]);
 });
+
+test('the advent calendar: 24 doors, 1,000 push-ups, done once the day’s push-ups reach the door’s number', async () => {
+  const a = await load('src/lib/advent.ts');
+  assert.equal(a.ADVENT.length, 24);
+  assert.equal(a.ADVENT_TOTAL, 1000);
+  const doors = a.adventDoors(new Map([['2026-12-01', 20], ['2026-12-02', 12], ['2026-12-04', 45]]), '2026-12-04');
+  assert.deepEqual(plain(doors.slice(0, 5).map((d) => d.state)), ['done', 'missed', 'missed', 'done', 'ahead']);
+  assert.equal(doors[23].day, '2026-12-24');
+  assert.equal(a.adventDoors(new Map(), '2026-12-02')[1].state, 'today');
+  assert.equal(a.adventYear('2027-01-05'), 2026, 'after Christmas, last December’s calendar stays up');
+});
