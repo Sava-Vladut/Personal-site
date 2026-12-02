@@ -82,6 +82,13 @@ export const kilo = (n: number) => (Math.abs(n) >= 1e6 ? compact(n) : Math.abs(n
 /** how a figure moved against the one before, as a share; null when either isn't known */
 export const change = (now: number | null | undefined, then: number | null | undefined, ok = true) => (ok && now != null && then ? (now - then) / then : null);
 
+/** TwitchTracker's last word on a channel's rank and average viewers: today's summary, or the last one kept in the week before. */
+export function tracked(d: Data) {
+  const row = d.trackerDays?.at(-1);
+  const recent = row && d.now - row[0] < 7 * DAY ? row : null;
+  return { rank: d.summary?.rank ?? recent?.[1] ?? null, avg: d.summary?.avg ?? recent?.[2] ?? null };
+}
+
 /** The games of some periods, most played first. */
 export function topGames(ps: Period[]) {
   const ms = new Map<string, number>();

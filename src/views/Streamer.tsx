@@ -8,7 +8,7 @@ import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
 import { Sky } from '../components/Sky';
 import { t } from '../lib/i18n';
-import { RANGES, StreamSheet, TABS, day, num, type Ctx, type Tab } from './streamer/shared';
+import { RANGES, StreamSheet, TABS, day, num, tracked, type Ctx, type Tab } from './streamer/shared';
 import { OverviewTab } from './streamer/Overview';
 import { StreamsTab } from './streamer/StreamsTab';
 import { GamesTab } from './streamer/GamesTab';
@@ -191,7 +191,7 @@ function Report({ d: report, tab, rangeId, onRange, onTab, stale }: { d: Data; t
 
 /** The channel's header: its banner behind, the avatar (marked when live), the name, the tabs and its rank on Twitch. */
 function Hero({ d, tab, tabs, onTab }: { d: Data; tab: Tab; tabs: [Tab, string][]; onTab: (tab: Tab) => void }) {
-  const rank = d.summary?.rank ?? null;
+  const rank = tracked(d).rank;
   const back = d.banner ?? d.avatar;
   return (
     <section class="sr-hero">

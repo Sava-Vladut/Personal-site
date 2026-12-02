@@ -20,6 +20,7 @@ export const CHANGELOG: Release[] = [
       'Games: how the time was shared out, as a strip of game covers, and every game in a table you can sort by hours, viewers, most viewers, followers an hour or when it was last played.',
       'Statistics: the range’s totals choose what the zoomable chart shows, and a monthly breakdown sets each month against the one before.',
       'Followers gained over a long range now add up even while the newest stream isn’t counted yet.',
+      'The rank and usual viewers stay on show from the last TwitchTracker figures kept that week when it doesn’t answer.',
     ],
   },
   {

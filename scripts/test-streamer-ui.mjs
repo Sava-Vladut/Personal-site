@@ -120,7 +120,7 @@ const windows = [];
 after(() => windows.forEach((w) => w.close()));
 const WIDTH = /\((min|max)-width:\s*([\d.]+)px\)/g;
 
-async function open(query, { width = 375, live = false, noHistory = false } = {}) {
+async function open(query, { width = 375, live = false, noHistory = false, summary = true } = {}) {
   const src = await bundle();
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: 'https://savavlad.com/#/streamer', pretendToBeVisual: true, runScripts: 'outside-only' });
   const { window } = dom;
@@ -153,7 +153,7 @@ async function open(query, { width = 375, live = false, noHistory = false } = {}
     const ok = (body) => ({ ok: true, status: 200, json: async () => body });
     if (String(url).startsWith('/api/streamers?') || url === '/api/streamers') return ok({ channels: [{ login: 'alpha', name: 'Alpha', live: null, mining: false }] });
     if (String(url).endsWith('/history')) return noHistory ? ok({ known: false, syncing: false, streams: [], games: {}, mins: {} }) : ok(history());
-    if (String(url).startsWith('/api/streamers/alpha')) return ok(report({ live }));
+    if (String(url).startsWith('/api/streamers/alpha')) return ok({ ...report({ live }), ...(summary ? {} : { summary: null }) });
     return { ok: false, status: 404, json: async () => ({ error: 'nope' }) };
   };
   window.eval(src);
@@ -258,6 +258,13 @@ test('the statistics tab: totals that pick the chart, and every month against th
   assert.equal(months.length, 12, 'a year, then a button for the rest');
   assert.ok(p.$('.sr-monthly .sr-more'));
   assert.ok(p.$('.sr-mtable td.up, .sr-mtable td.down'), 'gains in their colours');
+});
+
+test('the rank stays on show from the last TwitchTracker day kept when its summary doesn’t come', async () => {
+  const p = await open('channel=alpha', { width: 1300, summary: false });
+  assert.deepEqual(p.errors, []);
+  assert.match(p.$('.sr-rank').textContent, /114/);
+  assert.match(p.$('.sr-profile').textContent, /Ranked #114/);
 });
 
 test('a channel SullyGnome doesn’t know still reads, and says so', async () => {

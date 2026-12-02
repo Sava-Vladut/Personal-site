@@ -8,7 +8,7 @@ import { compact } from '../../lib/twitch';
 import { ChartCard, CountUp, LegendItem, tipProps, useWidth } from '../../components/charts';
 import { Icon } from '../../components/icons';
 import { LOCALE, t } from '../../lib/i18n';
-import { C, DAY, Delta, HOUR, Key, RangeLinks, SectionHead, Tip, change, day, fixed, fullDay, hm, kilo, longDay, num, signed, type Ctx } from './shared';
+import { C, DAY, Delta, HOUR, Key, RangeLinks, SectionHead, Tip, change, day, fixed, fullDay, hm, kilo, longDay, num, signed, tracked, type Ctx } from './shared';
 
 export function OverviewTab(x: Ctx) {
   const { d, a } = x;
@@ -122,7 +122,7 @@ function Lifetime({ d, loading }: Ctx) {
 /** The stream on now: a still of it, its game, how many watch against their usual, and for how long. */
 function LivePanel({ d }: Ctx) {
   const live = d.live!;
-  const usual = d.summary?.avg ?? null;
+  const usual = tracked(d).avg;
   // a new still each minute (Twitch's preview is kept fresh behind the same address)
   const still = `https://static-cdn.jtvnw.net/previews-ttv/live_user_${d.login}-440x248.jpg?t=${Math.floor(d.now / 60_000)}`;
   const href = `https://www.twitch.tv/${d.login}`;
@@ -276,8 +276,8 @@ const languageName = (code: string | null) => {
 
 /** Who it is: the card TwitchTracker keeps on the left. */
 function Profile({ d, all }: Ctx) {
-  const rank = d.summary?.rank ?? null;
-  const avg = d.summary?.avg ?? all.viewers?.avg ?? null;
+  const { rank } = tracked(d);
+  const avg = tracked(d).avg ?? all.viewers?.avg ?? null;
   const last = d.streams.find((s) => !s.live);
   const role = d.partner ? t('Partner') : d.affiliate ? t('Affiliate') : null;
   return (
