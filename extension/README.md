@@ -1,0 +1,55 @@
+# Chat logs on savavlad.com: the Chrome extension
+
+While you're on twitch.tv, this opens a chatter's logs on [savavlad.com's Chat logs page](https://savavlad.com/#/chatlogs)
+(`#/chatlogs?channel=<channel>&user=<user>`) in a new tab. It only builds that address. It reads nothing from
+Twitch beyond the page you're on, and it sends nothing anywhere.
+
+## Install (Load unpacked)
+
+1. Open `chrome://extensions`.
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose this `extension` folder.
+4. Pin it from the puzzle-piece menu if you want the toolbar button in view.
+
+After you change a file here, click the reload arrow on the extension's card in `chrome://extensions`, then reload the
+Twitch tab.
+
+It works the same in **Edge** (`edge://extensions`, "Developer mode", "Load unpacked") and **Brave**
+(`brave://extensions`), and in other Chromium browsers.
+
+## What it does
+
+- **Viewer card**: click a name in chat, and the card that opens gets a purple **Logs** button. It opens that
+  chatter's logs in the channel you're watching. Middle-click opens them in a background tab.
+- **Right-click menu**: on twitch.tv, **Chat logs on savavlad.com** is in the menu.
+  - On a link to `twitch.tv/<user>`, it opens that user's logs in the current channel.
+  - On a selected name, it opens that name's logs.
+  - Anywhere else, it opens the logs page with the channel filled in.
+- **Toolbar button**: on a Twitch channel's tab, it opens the logs page for that channel. On any other tab, it opens
+  the empty logs page.
+
+The channel comes from the address: `twitch.tv/<channel>`, `/popout/<channel>/chat`, `/moderator/<channel>` and
+`/embed/<channel>/chat`. Twitch's own pages (directory, settings, videos, …) aren't channels.
+
+## Permissions
+
+- `*://*.twitch.tv/*`: to add the button to the viewer card and to read the channel from a Twitch tab's address.
+- `contextMenus`: for the right-click item.
+
+There's no remote code: everything that runs is in this folder.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `manifest.json` | Manifest V3 |
+| `links.js` | Pure logic: the channel from an address, a login from a name or a link, the logs address |
+| `content.js`, `content.css` | The Logs button in the viewer card |
+| `background.js` | The right-click item and the toolbar button |
+| `icons/` | 16/48/128 px icons; `sh icons/make-icons.sh` draws them again (ImageMagick 7) |
+
+`npm test` includes `scripts/test-extension.mjs`. It checks `links.js`, runs `background.js` with `chrome.*`
+stubbed, and runs `content.js` in jsdom against a stand-in viewer card. Twitch changes its markup now and then. If
+the button stops showing up, look at the card in DevTools and update the `CARDS` and `NAMES` selectors at the top
+of `content.js`. Today the card is `#VIEWER_CARD_ID`, and its name is the `h4` in
+`.viewer-card-header__display-name`. Chat names carry the login in `data-a-user`.
