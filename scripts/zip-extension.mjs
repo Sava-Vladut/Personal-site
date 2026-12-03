@@ -1,4 +1,4 @@
-// The Chrome extension (extension/) as the zip the Chat logs page offers: dist/chatlogs-extension.zip, with one
+// The Chrome extension (extension/) as the zip Settings offers: dist/chatlogs-extension.zip, with one
 // folder inside to pick in "Load unpacked". It runs after `vite build`, so the service worker doesn't precache it.
 // A plain zip writer (deflate, no dependencies): scripts/test-extension.mjs reads it back.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';

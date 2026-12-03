@@ -325,7 +325,7 @@ test('the service worker: menu items for logs and stats, and menu or toolbar cli
   ]);
 });
 
-test('the download: the build zips the folder, and the Chat logs page links to it', async () => {
+test('the download: the build zips the folder, and Settings links to it', async () => {
   const { ZIP_NAME, extensionFiles, zip } = await import('./zip-extension.mjs');
   const files = extensionFiles();
   const names = files.map(([n]) => n);
@@ -347,7 +347,7 @@ test('the download: the build zips the folder, and the Chat logs page links to i
     assert.equal(z.readUInt32LE(at + 16), crc32(data));
     at += 46 + nameLen;
   }
-  const view = await readFile(new URL('../src/views/ChatLogs.tsx', import.meta.url), 'utf8');
-  assert.ok(view.includes(`href="/${ZIP_NAME}"`), 'Chat logs links to the zip');
+  const view = await readFile(new URL('../src/views/Settings.tsx', import.meta.url), 'utf8');
+  assert.ok(view.includes(`href="/${ZIP_NAME}"`), 'Settings links to the zip');
   assert.match(await readFile(new URL('../package.json', import.meta.url), 'utf8'), /vite build && node scripts\/zip-extension\.mjs/);
 });

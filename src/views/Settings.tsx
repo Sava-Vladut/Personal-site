@@ -23,6 +23,7 @@ import { signOut, signedInHere } from '../lib/auth';
 import { listShared, shareUrl, takeDown, unpublish, type SharedItem } from '../lib/share';
 import { ask } from '../components/Confirm';
 import { compareVersions, desktopApp, desktopOffer, DESKTOP_DOWNLOAD, DESKTOP_VERSION } from '../lib/desktop';
+import { version as EXTENSION_VERSION } from '../../extension/manifest.json';
 import '../styles/shared.css';
 import '../styles/settings.css';
 
@@ -513,6 +514,24 @@ export function Settings({ query }: { query: URLSearchParams }) {
           </div>
         </section>
       )}
+
+      {/* the zip is made by the build (scripts/zip-extension.mjs) from extension/ */}
+      <section class="section">
+        <h2 class="section-title">{t('Chrome extension')}</h2>
+        <div class="card list">
+          <div class="list-row">
+            <div>
+              <div class="row gap-s"><Icon name="brand-twitch" size={18} /> {t('Chat logs and Streamer stats on Twitch')}</div>
+              <div class="muted small">{t('On twitch.tv it adds a Logs button to the card you get by clicking a name in chat, a Stats button beside Follow, and right-click items that open them here.')}</div>
+              <div class="muted small">{t('Unzip it, open chrome://extensions, turn on Developer mode, then choose Load unpacked and pick the folder. Edge and Brave take it too.')}</div>
+              <div class="muted small">{t('Version {v}', { v: EXTENSION_VERSION })}</div>
+            </div>
+            <a class="btn btn-quiet" href="/chatlogs-extension.zip" download="chatlogs-extension.zip">
+              <Icon name="download" size={18} /> {t('Download')}
+            </a>
+          </div>
+        </div>
+      </section>
 
       <button class="version" onClick={() => import('../components/Changelog').then((m) => { setChangelogSheet(() => m.ChangelogSheet); setChangelog(true); }, () => {})}>{t('Version {v}', { v: LATEST.version })}</button>
 

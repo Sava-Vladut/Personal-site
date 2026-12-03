@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.221.3',
+    date: '2026-12-03',
+    changes: [
+      'Settings: the Chrome extension has its own section, with its version and a Download button. It’s no longer at the foot of Chat logs.',
+    ],
+  },
+  {
     version: '1.221.2',
     date: '2026-12-03',
     changes: [

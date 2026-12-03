@@ -7,8 +7,8 @@ It reads nothing from Twitch beyond the page you're on, and it sends nothing any
 
 ## Install (Load unpacked)
 
-1. Get the folder. Either download `chatlogs-extension.zip` from the foot of the
-   [Chat logs page](https://savavlad.com/#/chatlogs) and unzip it, or use this `extension` folder from the repo.
+1. Get the folder. Either download `chatlogs-extension.zip` from the Chrome extension
+   section of [Settings](https://savavlad.com/#/settings) and unzip it, or use this `extension` folder from the repo.
 2. Open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the folder: `chatlogs-extension` from the zip, or `extension`.
