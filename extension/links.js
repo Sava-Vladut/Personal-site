@@ -1,5 +1,5 @@
-/* Chat logs on savavlad.com: which Twitch channel a page is, which user a link or a selection names, and the logs
-   page's address. Pure: no chrome.* and no DOM. It is a classic script so the content script (manifest) and the
+/* Chat logs on savavlad.com: which Twitch channel a page is, which user a link or a selection names, and the
+   addresses of the logs and Streamer stats pages. Pure: no chrome.* and no DOM. It is a classic script so the content script (manifest) and the
    service worker (importScripts) can both load it; scripts/test-extension.mjs runs it in a vm. */
 (function (root) {
   'use strict';
@@ -56,5 +56,18 @@
     return logsUrl(channel, user);
   }
 
-  root.chatLogsLinks = { SITE, cleanLogin, channelFromUrl, logsUrl, menuUrl };
+  /** The Streamer stats page for one channel, or the empty page to type one in. */
+  function statsUrl(channel) {
+    const c = cleanLogin(channel);
+    return SITE + '#/streamer' + (c ? '?channel=' + c : '');
+  }
+
+  /** The right-click stats item: the channel a twitch.tv link or a selected name points at, else the frame's. */
+  function statsMenuUrl(info) {
+    const i = info || {};
+    const named = i.linkUrl ? channelFromUrl(i.linkUrl) : cleanLogin(i.selectionText);
+    return statsUrl(named || channelFromUrl(i.frameUrl) || channelFromUrl(i.pageUrl));
+  }
+
+  root.chatLogsLinks = { SITE, cleanLogin, channelFromUrl, logsUrl, menuUrl, statsUrl, statsMenuUrl };
 })(globalThis);

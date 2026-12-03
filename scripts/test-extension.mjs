@@ -11,7 +11,7 @@ import vm from 'node:vm';
 const dir = new URL('../extension/', import.meta.url);
 const box = { URL, URLSearchParams };
 vm.runInNewContext(await readFile(new URL('links.js', dir), 'utf8'), box);
-const { channelFromUrl, logsUrl, menuUrl, cleanLogin } = box.chatLogsLinks;
+const { channelFromUrl, logsUrl, menuUrl, cleanLogin, statsUrl, statsMenuUrl } = box.chatLogsLinks;
 
 test('channels from twitch.tv addresses', () => {
   assert.equal(channelFromUrl('https://www.twitch.tv/xQc'), 'xqc');
@@ -77,12 +77,44 @@ test('the right-click menu: a link to a user, a selected name, or the channel', 
   assert.equal(menuUrl(undefined), 'https://savavlad.com/#/chatlogs');
 });
 
+test('the Streamer stats address, for the channel a Twitch page is', () => {
+  const stats = (url) => statsUrl(channelFromUrl(url));
+  assert.equal(stats('https://www.twitch.tv/cakez77'), 'https://savavlad.com/#/streamer?channel=cakez77');
+  assert.equal(stats('https://www.twitch.tv/xQc'), 'https://savavlad.com/#/streamer?channel=xqc'); // lowercased
+  assert.equal(stats('https://www.twitch.tv/forsen/videos?filter=archives'), 'https://savavlad.com/#/streamer?channel=forsen');
+  assert.equal(stats('https://www.twitch.tv/popout/Forsen/chat?popout='), 'https://savavlad.com/#/streamer?channel=forsen');
+  assert.equal(stats('https://www.twitch.tv/moderator/forsen'), 'https://savavlad.com/#/streamer?channel=forsen');
+  assert.equal(stats('https://www.twitch.tv/embed/forsen/chat?parent=example.com'), 'https://savavlad.com/#/streamer?channel=forsen');
+  // Twitch's own pages aren't a channel: the empty page, to type one in
+  for (const url of ['https://www.twitch.tv/', 'https://www.twitch.tv/directory/following', 'https://www.twitch.tv/settings/profile',
+    'https://www.twitch.tv/videos/123456789', 'https://www.twitch.tv/popout/', 'https://www.twitch.tv/moderator',
+    'https://www.twitch.tv/search?term=x', 'https://www.twitch.tv/drops/inventory', 'https://www.twitch.tv/wallet', 'https://example.com/forsen']) {
+    assert.equal(stats(url), 'https://savavlad.com/#/streamer', url);
+  }
+  assert.equal(statsUrl('@SomeOne'), 'https://savavlad.com/#/streamer?channel=someone');
+  assert.equal(statsUrl('x&y=1'), 'https://savavlad.com/#/streamer'); // nothing odd gets into the address
+  assert.equal(statsUrl(undefined), 'https://savavlad.com/#/streamer');
+});
+
+test('the right-click stats item: a link to a channel, a selected name, or this channel', () => {
+  const page = 'https://www.twitch.tv/forsen';
+  assert.equal(statsMenuUrl({ pageUrl: page }), 'https://savavlad.com/#/streamer?channel=forsen');
+  assert.equal(statsMenuUrl({ pageUrl: page, linkUrl: 'https://www.twitch.tv/xQc' }), 'https://savavlad.com/#/streamer?channel=xqc');
+  assert.equal(statsMenuUrl({ pageUrl: page, linkUrl: 'https://www.twitch.tv/directory' }), 'https://savavlad.com/#/streamer?channel=forsen');
+  assert.equal(statsMenuUrl({ pageUrl: page, selectionText: ' Some_One ' }), 'https://savavlad.com/#/streamer?channel=some_one');
+  assert.equal(statsMenuUrl({ pageUrl: page, selectionText: 'two words' }), 'https://savavlad.com/#/streamer?channel=forsen');
+  assert.equal(statsMenuUrl({ pageUrl: 'https://example.com/', frameUrl: 'https://www.twitch.tv/embed/forsen/chat' }), 'https://savavlad.com/#/streamer?channel=forsen');
+  assert.equal(statsMenuUrl({ pageUrl: 'https://www.twitch.tv/directory' }), 'https://savavlad.com/#/streamer');
+  assert.equal(statsMenuUrl(undefined), 'https://savavlad.com/#/streamer');
+});
+
 test('the manifest asks for little and points at files that exist', async () => {
   const m = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
   assert.equal(m.manifest_version, 3);
   assert.deepEqual(m.permissions, ['contextMenus']);
   assert.deepEqual(m.host_permissions, ['*://*.twitch.tv/*']);
   assert.match(m.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(m.description.length <= 132, 'Chrome takes 132 characters of description');
   const files = [
     m.background.service_worker,
     ...m.content_scripts.flatMap((c) => [...(c.js ?? []), ...(c.css ?? [])]),
@@ -178,7 +210,79 @@ test('no card, or a card with nobody in it: no button and no error', async () =>
   } finally { close(); }
 });
 
-test('the service worker: one menu item on Twitch pages, and menu or toolbar clicks open a tab beside', async () => {
+// a stand-in for the action bar under the player: Twitch's layout classes are hashed, so the stand-in has none
+const ACTION_BAR = (follow = 'unfollow-button') => `<div class="info"><a href="/forsen"><h1>forsen</h1></a>
+  <div data-target="channel-header-right"><div class="row">
+    <div class="follow"><div><div class="anim"><button data-a-target="${follow}" aria-label="Follow"></button></div></div></div>
+    <div class="bell"><button data-a-target="notifications-toggle"></button><button aria-label="More"></button></div>
+    <div><button>Bits</button></div><div><button>Gift a Sub</button></div>
+    <div><button data-a-target="subscribe-button">Subscribe</button></div>
+  </div></div></div>`;
+
+test('the action bar gets one Stats button, left of the heart, for this channel', async () => {
+  const { close, doc, root, settle, go } = await twitchPage('https://www.twitch.tv/forsen');
+  try {
+    root.innerHTML = ACTION_BAR();
+    await settle();
+    const btns = doc.querySelectorAll('a.savavlad-stats');
+    assert.equal(btns.length, 1);
+    assert.equal(btns[0].parentElement.className, 'row', 'in the row with the other buttons');
+    assert.equal(btns[0].nextElementSibling.className, 'follow', 'just left of the heart');
+    assert.equal(btns[0].href, 'https://savavlad.com/#/streamer?channel=forsen');
+    assert.equal(btns[0].target, '_blank');
+    assert.equal(btns[0].textContent, 'Stats');
+
+    // chat and its changes don't add another, nor does following (Follow turns into the heart)
+    root.insertAdjacentHTML('beforeend', '<div class="chat-line__message">hi</div>');
+    doc.querySelector('[data-a-target="unfollow-button"]').setAttribute('data-a-target', 'follow-button');
+    await settle();
+    assert.equal(doc.querySelectorAll('a.savavlad-stats').length, 1);
+
+    // Twitch moves to another channel without loading a page, keeping the bar
+    go('https://www.twitch.tv/xqc');
+    doc.querySelector('h1').textContent = 'xQc';
+    await settle();
+    assert.equal(doc.querySelectorAll('a.savavlad-stats').length, 1);
+    assert.equal(doc.querySelector('a.savavlad-stats').href, 'https://savavlad.com/#/streamer?channel=xqc');
+
+    // React draws the bar again: still one, back in its place
+    root.innerHTML = ACTION_BAR('follow-button');
+    await settle();
+    assert.equal(doc.querySelectorAll('a.savavlad-stats').length, 1);
+    assert.equal(doc.querySelector('a.savavlad-stats').nextElementSibling.className, 'follow');
+
+    // off to a page of Twitch's own: the button goes with the channel
+    go('https://www.twitch.tv/directory/following');
+    root.insertAdjacentHTML('beforeend', '<p>following</p>');
+    await settle();
+    assert.equal(doc.querySelector('a.savavlad-stats'), null);
+  } finally { close(); }
+});
+
+test('the Stats button: your own channel (no Follow), and Follow buttons in chat cards', async () => {
+  const { close, doc, root, settle } = await twitchPage('https://www.twitch.tv/forsen');
+  try {
+    // no Follow on your own channel: the bar's first button stands in
+    root.innerHTML = '<div data-target="channel-header-right"><div class="row"><div class="edit"><button>Edit</button></div><div><button>Share</button></div></div></div>';
+    await settle();
+    assert.equal(doc.querySelectorAll('a.savavlad-stats').length, 1);
+    assert.equal(doc.querySelector('a.savavlad-stats').nextElementSibling.className, 'edit');
+
+    // a viewer card's Follow button isn't the channel's bar
+    root.innerHTML = `<div class="stream-chat"><div id="VIEWER_CARD_ID"><div class="viewer-card-header__display-name"><a href="/someone"><h4>SomeOne</h4></a></div>
+      <div><div><button data-a-target="follow-button"></button></div><div><button>Whisper</button></div></div></div></div>`;
+    await settle();
+    assert.equal(doc.querySelector('a.savavlad-stats'), null);
+    assert.equal(doc.querySelectorAll('a.savavlad-logs').length, 1, 'the card still gets its Logs button');
+
+    // markup it doesn't know: nothing, and no error
+    root.innerHTML = '<button data-a-target="follow-button"></button>';
+    await settle();
+    assert.equal(doc.querySelector('a.savavlad-stats'), null);
+  } finally { close(); }
+});
+
+test('the service worker: menu items for logs and stats, and menu or toolbar clicks open a tab beside', async () => {
   const on = {};
   const made = [];
   const opened = [];
@@ -196,18 +300,28 @@ test('the service worker: one menu item on Twitch pages, and menu or toolbar cli
   vm.runInContext(await readFile(new URL('background.js', dir), 'utf8'), sw);
 
   on.installed();
-  assert.equal(made.length, 1);
-  assert.equal(made[0].title, 'Chat logs on savavlad.com');
+  assert.deepEqual(made.map((m) => m.title), ['Chat logs on savavlad.com', 'Streamer stats on savavlad.com', 'Streamer stats for this channel']);
   assert.deepEqual([...made[0].documentUrlPatterns], ['*://*.twitch.tv/*']);
+  assert.deepEqual([...made[1].documentUrlPatterns], ['*://*.twitch.tv/*']);
+  assert.deepEqual([...made[2].contexts], ['action'], 'the third is on the toolbar icon');
+  assert.equal(new Set(made.map((m) => m.id)).size, 3);
 
   const tab = { id: 7, index: 2, url: 'https://www.twitch.tv/forsen' };
   on.menu({ menuItemId: 'chatlogs', pageUrl: tab.url, linkUrl: 'https://www.twitch.tv/someone' }, tab);
   on.action(tab);
   on.action({ id: 8, index: 0 }); // not a Twitch tab: no url to read
+  on.menu({ menuItemId: made[1].id, pageUrl: tab.url }, tab);
+  on.menu({ menuItemId: made[1].id, pageUrl: tab.url, linkUrl: 'https://www.twitch.tv/xQc' }, tab);
+  on.menu({ menuItemId: made[2].id }, tab); // right-click on the toolbar icon
+  on.menu({ menuItemId: made[2].id }, { id: 8, index: 0 });
   assert.deepEqual(JSON.parse(JSON.stringify(opened)), [
     { url: 'https://savavlad.com/#/chatlogs?channel=forsen&user=someone', index: 3, openerTabId: 7 },
     { url: 'https://savavlad.com/#/chatlogs?channel=forsen', index: 3, openerTabId: 7 },
     { url: 'https://savavlad.com/#/chatlogs', index: 1, openerTabId: 8 },
+    { url: 'https://savavlad.com/#/streamer?channel=forsen', index: 3, openerTabId: 7 },
+    { url: 'https://savavlad.com/#/streamer?channel=xqc', index: 3, openerTabId: 7 },
+    { url: 'https://savavlad.com/#/streamer?channel=forsen', index: 3, openerTabId: 7 },
+    { url: 'https://savavlad.com/#/streamer', index: 1, openerTabId: 8 },
   ]);
 });
 

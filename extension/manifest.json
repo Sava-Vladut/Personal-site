@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Chat logs on savavlad.com",
   "short_name": "Chat logs",
-  "version": "1.1.0",
-  "description": "Opens a Twitch chatter's chat logs on savavlad.com: from their viewer card, the right-click menu or the toolbar.",
+  "version": "1.2.0",
+  "description": "Opens Twitch chat logs and Streamer stats on savavlad.com: from a chatter's card, a Stats button by Follow, the menu or the toolbar.",
   "homepage_url": "https://savavlad.com/#/chatlogs",
   "icons": {
     "16": "icons/icon-16.png",

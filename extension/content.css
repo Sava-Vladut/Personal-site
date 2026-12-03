@@ -36,3 +36,49 @@ a.savavlad-logs:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* 7TV's card: in its actions row under the account lines, lined up with them (7TV spaces in rem) */
 .seventv-user-card a.savavlad-logs { justify-self: start; margin: 0 1rem 1rem; }
 .seventv-user-card-metrics > a.savavlad-logs { margin: 0; }
+
+/* The "Stats" button in the channel's action bar, left of the heart: grey like Twitch's own buttons in that row.
+   Twitch's theme variables give the colours, so it follows the light and dark themes (the fallbacks are Twitch's
+   values); content.js also gives it the Follow button's height and corners when it puts it there. */
+a.savavlad-stats {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  height: var(--button-size-default, 30px);
+  margin: 0 10px 0 0;
+  padding: 0 10px 0 8px;
+  border-radius: var(--border-radius-medium, 4px);
+  background: var(--color-background-button-secondary-default, rgba(83, 83, 95, 0.38));
+  color: var(--color-text-button-secondary, #efeff1) !important;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: 1;
+  text-decoration: none !important;
+  white-space: nowrap;
+  vertical-align: middle;
+  user-select: none;
+  cursor: pointer;
+}
+a.savavlad-stats::before {
+  content: '';
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='3' y='10' width='3.5' height='7' rx='1'/%3E%3Crect x='8.25' y='6' width='3.5' height='11' rx='1'/%3E%3Crect x='13.5' y='3' width='3.5' height='14' rx='1'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='3' y='10' width='3.5' height='7' rx='1'/%3E%3Crect x='8.25' y='6' width='3.5' height='11' rx='1'/%3E%3Crect x='13.5' y='3' width='3.5' height='14' rx='1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+a.savavlad-stats:hover { background: var(--color-background-button-secondary-hover, rgba(83, 83, 95, 0.48)); }
+a.savavlad-stats:active { background: var(--color-background-button-secondary-active, rgba(83, 83, 95, 0.55)); }
+a.savavlad-stats:focus-visible { outline: 2px solid #a970ff; outline-offset: 2px; }
+.tw-root--theme-light a.savavlad-stats {
+  background: var(--color-background-button-secondary-default, rgba(0, 0, 0, 0.05));
+  color: var(--color-text-button-secondary, #0e0e10) !important;
+}
+.tw-root--theme-light a.savavlad-stats:hover { background: var(--color-background-button-secondary-hover, rgba(0, 0, 0, 0.1)); }
+.tw-root--theme-light a.savavlad-stats:active { background: var(--color-background-button-secondary-active, rgba(0, 0, 0, 0.15)); }

@@ -2,7 +2,8 @@
    this channel on savavlad.com. Twitch's own viewer card gets it beside the name; 7TV's user card (which takes its
    place when 7TV is installed) gets it under the account lines. Twitch is a React app whose class names change, so
    the cards are found by ids, data attributes and 7TV's own class names, watched for with a MutationObserver, and
-   when the markup isn't there nothing happens. links.js (loaded first, see manifest.json) builds the address. */
+   when the markup isn't there nothing happens. The channel's action bar under the player gets a "Stats" button for
+   the channel's Streamer stats. links.js (loaded first, see manifest.json) builds the addresses. */
 (function () {
   'use strict';
 
@@ -98,10 +99,86 @@
     }
   }
 
+  // The Stats button in the channel's action bar under the player (the heart, the bell, Bits, Gift a Sub,
+  // Subscribe), just left of the heart, opening Streamer stats for the channel. The row is found from Twitch's
+  // Follow button (the heart once followed); on your own channel, which has none, from the bar's data-target.
+  // Follow buttons in chat and its cards don't count.
+  const FOLLOW = '[data-a-target="follow-button"], [data-a-target="unfollow-button"]';
+  const BAR = '[data-target="channel-header-right"]';
+  const NOT_BAR = `${TWITCH_CARDS}, ${SEVENTV_CARDS}, .stream-chat, .chat-shell, .chat-room`;
+
+  function statsButton() {
+    const a = document.createElement('a');
+    a.className = 'savavlad-stats';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = 'Stats';
+    a.addEventListener('click', (e) => e.stopPropagation()); // only a link: nothing of Twitch's hears the click
+    return a;
+  }
+
+  /** From the anchor's wrappers up, the first row where it sits beside Twitch's other buttons: the button goes in
+      that row, before the anchor's item. */
+  function spotFor(anchor) {
+    const bar = anchor.closest(BAR);
+    const another = (c, item) => c !== item && !c.matches('a.savavlad-stats')
+      && (c.matches('button') || c.querySelector('button')) && !(c.matches(FOLLOW) || c.querySelector(FOLLOW));
+    let item = anchor;
+    for (let i = 0; i < 8 && item.parentElement; i++) {
+      const row = item.parentElement;
+      if (row === bar || [...row.children].some((c) => another(c, item))) return { row, item };
+      item = row;
+    }
+    return null;
+  }
+
+  /** Once, when it's put in: the Follow button's height and corners, and no margin of its own if the row spaces it. */
+  function fit(btn, row, item) {
+    const ref = item.matches('button') ? item : item.querySelector('button');
+    const own = ref ? getComputedStyle(ref) : null;
+    const h = own ? parseFloat(own.height) : NaN;
+    if (h >= 20 && h <= 48) btn.style.height = h + 'px';
+    const r = own ? own.borderTopLeftRadius : '';
+    if (/^\d+(\.\d+)?px$/.test(r) && parseFloat(r) > 0) btn.style.borderRadius = r; // a % would make it an oval
+    if (parseFloat(getComputedStyle(row).columnGap) > 0 || parseFloat(getComputedStyle(item).marginLeft) > 0) {
+      btn.style.marginRight = '0';
+    }
+  }
+
+  function stats() {
+    const channel = links.channelFromUrl(location.href);
+    const placed = new Set();
+    let anchors = [];
+    if (channel) {
+      anchors = [...document.querySelectorAll(FOLLOW)];
+      if (!anchors.length) for (const bar of document.querySelectorAll(BAR)) anchors.push(bar.querySelector('button'));
+    }
+    for (const anchor of anchors) {
+      const spot = anchor && !anchor.closest(NOT_BAR) ? spotFor(anchor) : null;
+      if (!spot) continue;
+      const { row, item } = spot;
+      let btn = row.querySelector(':scope > a.savavlad-stats');
+      if (placed.has(btn)) continue; // another anchor in the same row (Follow and the heart, mid-swap)
+      if (!btn) {
+        row.insertBefore((btn = statsButton()), item);
+        fit(btn, row, item);
+      } else if (btn.nextElementSibling !== item) row.insertBefore(btn, item);
+      if (btn.dataset.channel !== channel) { // Twitch changes channel without loading a page
+        btn.dataset.channel = channel;
+        btn.href = links.statsUrl(channel);
+        btn.title = `Stream stats of ${channel} on savavlad.com`;
+      }
+      placed.add(btn);
+    }
+    // one left behind by a re-render, or on a page that isn't a channel's
+    for (const b of document.querySelectorAll('a.savavlad-stats')) if (!placed.has(b)) b.remove();
+  }
+
   function run() {
     queued = false;
     each(SEVENTV_CARDS, seventvCard);
     each(TWITCH_CARDS, twitchCard, (card) => card.querySelector(SEVENTV_CARDS) || card.closest(SEVENTV_CARDS));
+    try { stats(); } catch (e) { /* the markup changed: no button, no noise */ }
   }
 
   // chat changes the page all the time: look at most once a frame
@@ -113,5 +190,6 @@
   }
 
   new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  globalThis.navigation?.addEventListener?.('currententrychange', soon); // a new channel's address, before its markup
   soon();
 })();

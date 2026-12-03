@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.220.0',
+    date: '2026-12-03',
+    changes: [
+      'Chat logs extension 1.2.0: on a Twitch channel, a grey Stats button left of the Follow heart opens that channel’s Streamer stats here. Download it again and reload it in chrome://extensions.',
+      'The extension’s right-click menu has Streamer stats on savavlad.com too, and right-clicking its toolbar icon offers the stats for that channel.',
+    ],
+  },
+  {
     version: '1.219.1',
     date: '2026-12-03',
     changes: [
