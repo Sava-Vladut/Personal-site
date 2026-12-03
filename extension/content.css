@@ -32,3 +32,7 @@ a.savavlad-logs::before {
 }
 a.savavlad-logs:hover { background: #772ce8; }
 a.savavlad-logs:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* 7TV's card: in its actions row under the account lines, lined up with them (7TV spaces in rem) */
+.seventv-user-card a.savavlad-logs { justify-self: start; margin: 0 1rem 1rem; }
+.seventv-user-card-metrics > a.savavlad-logs { margin: 0; }

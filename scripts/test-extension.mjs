@@ -106,7 +106,8 @@ async function twitchPage(url) {
   const settle = () => new Promise((r) => setTimeout(r, 60)); // the observer, then a frame
   // closing the window changes the page too: no frame may run after it
   const close = () => { dom.window.requestAnimationFrame = () => 0; dom.window.close(); };
-  return { close, doc: dom.window.document, root: dom.window.document.getElementById('root'), settle };
+  const go = (to) => dom.reconfigure({ url: to }); // what history.pushState does to the address
+  return { close, go, doc: dom.window.document, root: dom.window.document.getElementById('root'), settle };
 }
 
 test('the viewer card gets a Logs button for its user in this channel', async () => {
@@ -127,6 +128,41 @@ test('the viewer card gets a Logs button for its user in this channel', async ()
     await settle();
     assert.equal(doc.querySelectorAll('a.savavlad-logs').length, 1);
     assert.equal(doc.querySelector('a.savavlad-logs').href, 'https://savavlad.com/#/chatlogs?channel=forsen&user=other_one');
+  } finally { close(); }
+});
+
+test("7TV's user card gets the button too, and it follows the card's user and the channel", async () => {
+  const { close, doc, root, settle, go } = await twitchPage('https://www.twitch.tv/forsen');
+  try {
+    // the shape of 7TV's card (SevenTV/Extension src/app/chat/UserCard.vue): the name links to twitch.tv/<login>
+    root.innerHTML = `<main class="seventv-user-card-container"><div class="seventv-user-card">
+      <div class="seventv-user-card-header">
+        <div class="seventv-user-card-identity"><div class="seventv-user-card-usertag-container">
+          <a href="https://twitch.tv/flawedtrumpet" target="_blank" class="seventv-user-card-usertag"><span>FlawedTrumpet</span></a>
+        </div></div>
+        <div class="seventv-user-card-interactive">
+          <div class="seventv-user-card-metrics"><p>Account created on April 26th, 2024</p></div>
+          <div class="seventv-user-card-actions"></div>
+        </div>
+      </div></div></main>`;
+    await settle();
+    const btns = doc.querySelectorAll('a.savavlad-logs');
+    assert.equal(btns.length, 1);
+    assert.equal(btns[0].parentElement.className, 'seventv-user-card-actions');
+    assert.equal(btns[0].href, 'https://savavlad.com/#/chatlogs?channel=forsen&user=flawedtrumpet');
+
+    // the card shows someone else
+    doc.querySelector('.seventv-user-card-usertag').href = 'https://twitch.tv/someone_else';
+    doc.querySelector('.seventv-user-card-metrics').append(doc.createElement('p'));
+    await settle();
+    assert.equal(doc.querySelector('a.savavlad-logs').href, 'https://savavlad.com/#/chatlogs?channel=forsen&user=someone_else');
+
+    // Twitch moves to another channel without loading a page
+    go('https://www.twitch.tv/xqc');
+    doc.querySelector('.seventv-user-card-metrics').append(doc.createElement('p'));
+    await settle();
+    assert.equal(doc.querySelectorAll('a.savavlad-logs').length, 1);
+    assert.equal(doc.querySelector('a.savavlad-logs').href, 'https://savavlad.com/#/chatlogs?channel=xqc&user=someone_else');
   } finally { close(); }
 });
 

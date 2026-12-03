@@ -25,7 +25,8 @@ It works the same in **Edge** (`edge://extensions`, "Developer mode", "Load unpa
 ## What it does
 
 - **Viewer card**: click a name in chat, and the card that opens gets a purple **Logs** button. It opens that
-  chatter's logs in the channel you're watching. Middle-click opens them in a background tab.
+  chatter's logs in the channel you're watching. Middle-click opens them in a background tab. With 7TV installed,
+  its user card gets the button instead, under the account lines.
 - **Right-click menu**: on twitch.tv, **Chat logs on savavlad.com** is in the menu.
   - On a link to `twitch.tv/<user>`, it opens that user's logs in the current channel.
   - On a selected name, it opens that name's logs.
@@ -49,12 +50,14 @@ There's no remote code: everything that runs is in this folder.
 |---|---|
 | `manifest.json` | Manifest V3 |
 | `links.js` | Pure logic: the channel from an address, a login from a name or a link, the logs address |
-| `content.js`, `content.css` | The Logs button in the viewer card |
+| `content.js`, `content.css` | The Logs button in Twitch's viewer card and 7TV's user card |
 | `background.js` | The right-click item and the toolbar button |
 | `icons/` | 16/48/128 px icons; `sh icons/make-icons.sh` draws them again (ImageMagick 7) |
 
 `npm test` includes `scripts/test-extension.mjs`. It checks `links.js`, runs `background.js` with `chrome.*`
-stubbed, and runs `content.js` in jsdom against a stand-in viewer card. Twitch changes its markup now and then. If
-the button stops showing up, look at the card in DevTools and update the `CARDS` and `NAMES` selectors at the top
-of `content.js`. Today the card is `#VIEWER_CARD_ID`, and its name is the `h4` in
-`.viewer-card-header__display-name`. Chat names carry the login in `data-a-user`.
+stubbed, and runs `content.js` in jsdom against stand-in Twitch and 7TV cards. Twitch changes its markup now and then. If
+the button stops showing up, look at the card in DevTools and update the selectors at the top
+of `content.js`. Today Twitch's card is `#VIEWER_CARD_ID`, and its name is the `h4` in
+`.viewer-card-header__display-name`. Chat names carry the login in `data-a-user`. 7TV's card is `.seventv-user-card`,
+its name links to `twitch.tv/<login>` (`a.seventv-user-card-usertag`), and the button goes in
+`.seventv-user-card-actions`.

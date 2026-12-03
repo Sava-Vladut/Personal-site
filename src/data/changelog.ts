@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.219.1',
+    date: '2026-12-03',
+    changes: [
+      'Chat logs extension 1.1.0: with 7TV installed, its user card gets the Logs button too, with that chatter in the channel you’re watching. Download it again and reload it in chrome://extensions.',
+    ],
+  },
+  {
     version: '1.219.0',
     date: '2026-12-03',
     changes: [
