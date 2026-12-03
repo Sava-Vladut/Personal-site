@@ -133,6 +133,18 @@ export function ChatLogs({ query }: { query: URLSearchParams }) {
         </section>
       )}
 
+      {/* the zip is made by the build (scripts/zip-extension.mjs) from extension/ */}
+      <section class="card sr-note cl-ext">
+        <div class="cl-ext-text">
+          <b>{t('Chrome extension')}</b>
+          <p>{t('On twitch.tv it adds a Logs button to the card you get by clicking a name in chat, and a right-click item that opens someone’s logs here.')}</p>
+          <p class="muted">{t('Unzip it, open chrome://extensions, turn on Developer mode, then choose Load unpacked and pick the folder. Edge and Brave take it too.')}</p>
+        </div>
+        <a class="btn btn-quiet" href="/chatlogs-extension.zip" download="chatlogs-extension.zip">
+          <Icon name="download" size={18} /> {t('Download')}
+        </a>
+      </section>
+
       <RecordedSheet open={sheet !== null} add={sheet ?? ''} onClose={() => setSheet(null)} onChange={() => setAgain((n) => n + 1)} />
     </div>
   );

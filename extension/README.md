@@ -6,10 +6,15 @@ Twitch beyond the page you're on, and it sends nothing anywhere.
 
 ## Install (Load unpacked)
 
-1. Open `chrome://extensions`.
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and choose this `extension` folder.
-4. Pin it from the puzzle-piece menu if you want the toolbar button in view.
+1. Get the folder. Either download `chatlogs-extension.zip` from the foot of the
+   [Chat logs page](https://savavlad.com/#/chatlogs) and unzip it, or use this `extension` folder from the repo.
+2. Open `chrome://extensions`.
+3. Turn on **Developer mode** (top right).
+4. Click **Load unpacked** and choose the folder: `chatlogs-extension` from the zip, or `extension`.
+5. Pin it from the puzzle-piece menu if you want the toolbar button in view.
+
+The site's build makes the zip from this folder (`scripts/zip-extension.mjs`, into `dist/`), so a change here
+reaches the download with the next deploy.
 
 After you change a file here, click the reload arrow on the extension's card in `chrome://extensions`, then reload the
 Twitch tab.

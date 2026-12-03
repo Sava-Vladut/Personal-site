@@ -3,6 +3,7 @@
 // jsdom against a stand-in viewer card. No browser.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { crc32, inflateRawSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -172,4 +173,31 @@ test('the service worker: one menu item on Twitch pages, and menu or toolbar cli
     { url: 'https://savavlad.com/#/chatlogs?channel=forsen', index: 3, openerTabId: 7 },
     { url: 'https://savavlad.com/#/chatlogs', index: 1, openerTabId: 8 },
   ]);
+});
+
+test('the download: the build zips the folder, and the Chat logs page links to it', async () => {
+  const { ZIP_NAME, extensionFiles, zip } = await import('./zip-extension.mjs');
+  const files = extensionFiles();
+  const names = files.map(([n]) => n);
+  assert.ok(names.includes('chatlogs-extension/manifest.json'));
+  assert.ok(names.includes('chatlogs-extension/icons/icon-16.png'));
+  assert.ok(!names.some((n) => n.endsWith('.sh')));
+  // read it back through its central directory, as an unzip tool does
+  const z = zip(files, new Date(2026, 11, 3, 12, 30, 10));
+  const end = z.length - 22;
+  assert.equal(z.readUInt32LE(end), 0x06054b50);
+  assert.equal(z.readUInt16LE(end + 10), files.length);
+  let at = z.readUInt32LE(end + 16);
+  for (const [name, data] of files) {
+    assert.equal(z.readUInt32LE(at), 0x02014b50);
+    const size = z.readUInt32LE(at + 20), nameLen = z.readUInt16LE(at + 28), local = z.readUInt32LE(at + 42);
+    assert.equal(z.toString('utf8', at + 46, at + 46 + nameLen), name);
+    const start = local + 30 + z.readUInt16LE(local + 26) + z.readUInt16LE(local + 28);
+    assert.deepEqual(inflateRawSync(z.subarray(start, start + size)), data, name);
+    assert.equal(z.readUInt32LE(at + 16), crc32(data));
+    at += 46 + nameLen;
+  }
+  const view = await readFile(new URL('../src/views/ChatLogs.tsx', import.meta.url), 'utf8');
+  assert.ok(view.includes(`href="/${ZIP_NAME}"`), 'Chat logs links to the zip');
+  assert.match(await readFile(new URL('../package.json', import.meta.url), 'utf8'), /vite build && node scripts\/zip-extension\.mjs/);
 });

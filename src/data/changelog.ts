@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.219.0',
+    date: '2026-12-03',
+    changes: [
+      'Chat logs: a Chrome extension to download at the foot of the page. On twitch.tv it adds a Logs button to the card you get by clicking a name in chat, a right-click item, and a toolbar button, each opening the logs here.',
+    ],
+  },
+  {
     version: '1.218.1',
     date: '2026-12-03',
     changes: [

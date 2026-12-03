@@ -15,6 +15,12 @@
 }
 .cl-intro p:first-child { color: var(--ink); }
 
+/* the Chrome extension's download, at the foot of the page */
+.cl-ext { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 16px 0 24px; }
+.cl-ext-text { flex: 1 1 260px; display: grid; gap: 6px; }
+.cl-ext-text b { color: var(--ink); }
+.cl-ext .btn { flex: none; }
+
 /* ---------- who, and where the logs come from ---------- */
 
 .cl-banner {
