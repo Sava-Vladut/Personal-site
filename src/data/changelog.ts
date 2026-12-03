@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.221.2',
+    date: '2026-12-03',
+    changes: [
+      'Streamer stats: a new channel’s history now loads two years at a time, so a big channel’s whole career arrives faster again.',
+    ],
+  },
+  {
     version: '1.221.1',
     date: '2026-12-03',
     changes: [

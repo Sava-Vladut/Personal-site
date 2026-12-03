@@ -258,9 +258,14 @@ function fakeSully() {
   y2025[3].gamesplayed += '|GTA V|GTA|https://static-cdn.jtvnw.net/ttv-boxart/32982_IGDB-136x190.jpg';
   let y2026 = [sgRow('2026-10-01T18:00:00Z', 120, 50)];
   const ok = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => body });
+  const seen = { now: 0, most: 0 };
   const fetch = async (url) => {
     const path = url.replace('https://sullygnome.com', '');
     asked.push(path);
+    // a moment on the wire, to see how many are out at once
+    seen.most = Math.max(seen.most, ++seen.now);
+    await new Promise((ok) => setTimeout(ok, 2));
+    seen.now--;
     if (path === '/channel/alpha') return ok('<script>var PageInfo = {"dayranges":[],"id":99,"name":"Alpha"};</script>');
     if (path.startsWith('/channel/')) return { ok: false, status: 302 };
     let m = /^\/api\/tables\/channeltables\/streams\/(\d{4})\/99\/%20\/1\/1\/desc\/(\d+)\/100$/.exec(path);
@@ -272,7 +277,7 @@ function fakeSully() {
     if (m) return ok({ data: [{ streamtime: 900, gamesplayed: 'Just Chatting|Just_Chatting|https://static-cdn.jtvnw.net/ttv-boxart/509658-136x190.jpg' }] });
     throw new Error('unexpected ' + path);
   };
-  return { asked, fetch, addStream: (row) => (y2026 = [row, ...y2026]) };
+  return { asked, fetch, seen, addStream: (row) => (y2026 = [row, ...y2026]) };
 }
 
 test('SullyGnome: games come with their Twitch ids, and unknown ones by name', () => {
@@ -304,6 +309,7 @@ test('SullyGnome: every year’s streams first, then minutes per game; a year ov
   assert.deepEqual(sully.asked.filter((p) => p.includes('/games/')), ['/api/tables/channeltables/games/2025/99/%20/1/2/desc/0/100']);
   assert.ok(sully.asked.findIndex((p) => p.includes('/games/')) > sully.asked.findLastIndex((p) => p.includes('/streams/')), 'every year’s streams before any minutes');
   assert.equal(sg.due(store), false);
+  assert.equal(sully.seen.most, 2, 'two requests at a time, never more');
 
   // the minutes didn't come (SullyGnome stopped answering in between): only they are asked for next time
   delete store.sg.years[2025].mins;
@@ -323,6 +329,22 @@ test('SullyGnome: every year’s streams first, then minutes per game; a year ov
   while (sg.syncing('alpha')) await new Promise((ok) => setTimeout(ok, 5));
   assert.deepEqual(sully.asked.filter((p) => p.includes('/streams/')), ['/api/tables/channeltables/streams/2026/99/%20/1/1/desc/0/100'], '2025 is over: kept');
   assert.equal(sg.history(store, 'alpha').streams.length, 152);
+});
+
+test('SullyGnome: a year it fails on stops the reading; the years that came are kept and the rest is due', async () => {
+  const sully = fakeSully();
+  const failing = async (url) => (url.includes('/streams/2025/') ? { ok: false, status: 500 } : sully.fetch(url));
+  const sg = createSullyGnome({ fetch: failing, now: () => Date.UTC(2026, 10, 1, 9), gap: 0 });
+  const store = { created: Date.UTC(2023, 0, 1) };
+  const quiet = console.error;
+  console.error = () => {};
+  sg.start(store, 'alpha', async () => {});
+  while (sg.syncing('alpha')) await new Promise((ok) => setTimeout(ok, 5));
+  console.error = quiet;
+  assert.deepEqual(Object.keys(store.sg.years), ['2026'], '2026 kept, nothing older');
+  assert.equal(sully.asked.filter((p) => p.includes('/streams/2023/')).length, 0, 'no year started after the failure');
+  assert.equal(sully.asked.filter((p) => p.includes('/games/')).length, 0, 'no minutes after a failure');
+  assert.equal(sg.due(store), true);
 });
 
 test('SullyGnome: a channel it doesn’t know is asked about again only after a week', async () => {

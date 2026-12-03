@@ -1,14 +1,16 @@
 // SullyGnome (https://sullygnome.com), read with its owner's permission: every stream a channel has had since 2015,
 // each with its start, length, average and peak viewers, minutes watched, followers gained and games, from the tables
-// its own pages load, a year at a time and 100 streams a page. One request at a time with a short pause between, a
-// year that's over is read once and kept with the channel for good, and the year running now is looked at again at
-// most every REFRESH_MS, only its newest page. A new channel's streams come first, every year of them, and only then
-// each year's minutes per game, so its whole career is on the page well before the game split is settled.
+// its own pages load, a year at a time and 100 streams a page. Two requests at a time at most, each lane pausing a
+// moment between its own; a year that's over is read once and kept with the channel for good, and the year running now
+// is looked at again at most every REFRESH_MS, only its newest page. A new channel's streams come first, two years at
+// a time newest first, and only then each year's minutes per game, so its whole career is on the page well before the
+// game split is settled.
 
 const DAY = 86_400_000;
 const BASE = 'https://sullygnome.com';
 const UA = 'Mozilla/5.0 (compatible; savavlad.com streamer stats)';
-const GAP_MS = 250;              // between two requests to SullyGnome, whoever asks (they answer in about 0.3 s)
+const PARALLEL = 2;              // requests to SullyGnome at once, whoever asks
+const GAP_MS = 250;              // a lane's pause after each of its requests (they answer in 0.3–0.7 s)
 const REFRESH_MS = 3 * 3_600_000;
 const UNKNOWN_MS = 7 * DAY;      // a channel SullyGnome doesn't know is asked about again after this
 const PAGE = 100;                // the most streams its table gives at once
@@ -36,31 +38,44 @@ export function streamOf(row, games) {
   return [start, n(row.length), n(row.avgviewers), n(row.maxviewers), n(row.followergain), n(row.viewminutes), ids];
 }
 
+/** Runs `fn` over `items` in their order, PARALLEL at a time; after a failure it starts no more and throws it. */
+async function inParallel(items, fn) {
+  let i = 0, failed = null;
+  const lane = async () => {
+    while (!failed && i < items.length) {
+      const item = items[i++];
+      try {
+        await fn(item);
+      } catch (e) {
+        failed ??= e;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL }, lane));
+  if (failed) throw failed;
+}
+
 export function createSullyGnome({ fetch: get = globalThis.fetch, now = Date.now, gap = GAP_MS } = {}) {
-  let queue = Promise.resolve();
-  let last = 0;
+  let busy = 0;
+  const waiting = [];
   const syncs = new Map(); // login → the sync running for it
 
-  /** One request, in turn: never two at once, and never closer together than `gap`. */
-  function ask(path, json = true) {
-    const run = async () => {
-      const wait = last + gap - Date.now();
-      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
-      try {
-        const r = await get(BASE + path, {
-          headers: { 'User-Agent': UA, Accept: json ? 'application/json' : 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
-          redirect: 'manual',
-          signal: AbortSignal.timeout(20_000),
-        });
-        if (!r.ok) return { status: r.status };
-        return { status: r.status, body: json ? await r.json() : await r.text() };
-      } finally {
-        last = Date.now();
-      }
-    };
-    const p = queue.then(run, run);
-    queue = p.catch(() => {});
-    return p;
+  /** One request, in turn: never more than PARALLEL at once, and each lane free again only `gap` after its last. */
+  async function ask(path, json = true) {
+    if (busy < PARALLEL) busy++;
+    else await new Promise((ok) => waiting.push(ok));
+    try {
+      const r = await get(BASE + path, {
+        headers: { 'User-Agent': UA, Accept: json ? 'application/json' : 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!r.ok) return { status: r.status };
+      return { status: r.status, body: json ? await r.json() : await r.text() };
+    } finally {
+      // the lane passes straight to whoever's waiting, after its pause
+      setTimeout(() => (waiting.length ? waiting.shift()() : busy--), gap);
+    }
   }
 
   /** SullyGnome's number for the channel, from its page; null when it doesn't know the channel. */
@@ -115,10 +130,15 @@ export function createSullyGnome({ fetch: get = globalThis.fetch, now = Date.now
     const thisYear = new Date(t).getUTCFullYear();
     const first = Math.max(FIRST_YEAR, store.created ? new Date(store.created).getUTCFullYear() : FIRST_YEAR);
     const read = new Set();
+    const todo = [];
     for (let year = thisYear; year >= first; year--) {
       const kept = sg.years[year];
       if (kept?.done) continue;
       if (year === thisYear && kept && t - kept.at < REFRESH_MS) continue;
+      todo.push(year);
+    }
+    await inParallel(todo, async (year) => {
+      const kept = sg.years[year];
       // the year running now: its newest page joins what's kept; a year once read but since over is read whole again
       const newest = year === thisYear && !!kept;
       const fresh = await streamsOfYear(sg.id, year, sg.games, newest);
@@ -128,15 +148,15 @@ export function createSullyGnome({ fetch: get = globalThis.fetch, now = Date.now
       if (year >= thisYear - 1) read.add(year);
       sg.at = t;
       await save();
-    }
+    });
     // then the minutes per game: a year that has none yet, or one just read that's still running (or just over); a year
     // whose streams each played one game has nothing to share out
-    for (const year of Object.keys(sg.years).map(Number).sort((a, b) => b - a)) {
+    const years = Object.keys(sg.years).map(Number).sort((a, b) => b - a).filter((y) => !sg.years[y].mins || read.has(y));
+    await inParallel(years, async (year) => {
       const y = sg.years[year];
-      if (y.mins && !read.has(year)) continue;
       y.mins = y.streams.some((s) => s[6].length > 1) ? await gameMinutes(sg.id, year, sg.games) : {};
       await save();
-    }
+    });
   }
 
   /** Start bringing a channel up to date unless that's already going; returns whether it's going. */
