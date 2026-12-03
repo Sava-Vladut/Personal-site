@@ -91,7 +91,7 @@ export function Streamer({ query }: { query: URLSearchParams }) {
   useEffect(() => { if (shown) rememberLookup(shown.login); }, [shown?.login]);
 
   return (
-    <div class="page stats-page tw-page sr-page">
+    <div class="page stats-page tw-page sr-page sr-stats">
       <div class="journal-top stats-top" style={{ '--sky': 'var(--emo-fear)' }}>
         <Sky world="fear" letters="stream" />
         <PageHead

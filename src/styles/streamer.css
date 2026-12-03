@@ -21,14 +21,14 @@
 /* a channel being fetched again stays, faded, instead of blinking out */
 .sr-stale { opacity: 0.6; transition: opacity var(--dur-2); pointer-events: none; }
 .sr-note { padding: 14px 16px; color: var(--ink-2); display: grid; gap: 8px; }
-.sr-page .up { color: color-mix(in oklab, var(--emo-calm-safety) 80%, var(--ink)); font-weight: var(--w-medium); }
-.sr-page .down { color: var(--danger); font-weight: var(--w-medium); }
+.sr-stats .up { color: color-mix(in oklab, var(--emo-calm-safety) 80%, var(--ink)); font-weight: var(--w-medium); }
+.sr-stats .down { color: var(--danger); font-weight: var(--w-medium); }
 .sr-loading { animation: fade-in var(--dur-3) ease; font-size: var(--text-s); color: color-mix(in oklab, var(--accent) 70%, var(--ink-3)); }
 .sr-small { margin: 10px 0 4px; font-size: var(--text-s); line-height: 1.45; color: var(--ink-3); }
 
 /* every card's title in the page's serif, no dot */
-.sr-page .chart-title { font: var(--w-medium) var(--text-l)/1.25 var(--serif); letter-spacing: -0.005em; }
-.sr-page .chart-title::before { content: none; }
+.sr-stats .chart-title { font: var(--w-medium) var(--text-l)/1.25 var(--serif); letter-spacing: -0.005em; }
+.sr-stats .chart-title::before { content: none; }
 
 /* ---------- the header: banner, avatar, name, tabs, rank ---------- */
 
@@ -233,7 +233,7 @@
   font-size: var(--text-xs); font-weight: var(--w-bold); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3);
 }
 .sr-profile-who { display: grid; justify-items: center; gap: 4px; padding: 16px 14px 12px; }
-.sr-avatar {
+.sr-profile-who .sr-avatar {
   flex: none; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: var(--surface-2); margin-bottom: 6px;
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in oklab, var(--accent) 45%, transparent);
 }

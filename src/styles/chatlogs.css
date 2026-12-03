@@ -1,6 +1,7 @@
 /* ============================================================
    Chat logs (views/ChatLogs.tsx): one Twitch user's lines in one channel's chat, in Twitch's purple (--accent).
-   Builds on stats.css (chart cards, heat cells), twitch.css (the edit list) and streamer.css (the banner).
+   Builds on stats.css (chart cards, heat cells) and twitch.css (the edit list); the person's card keeps its sr-*
+   class names but is styled here, so Streamer stats can change its own look without taking this card's along.
    The page reads top down: who, the year in days (GitHub style), then the lines of a month, a day or a search.
    ============================================================ */
 
@@ -15,6 +16,30 @@
 .cl-intro p:first-child { color: var(--ink); }
 
 /* ---------- who, and where the logs come from ---------- */
+
+.cl-banner {
+  padding: 16px; display: grid; gap: 14px; position: relative; overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 62%),
+    var(--surface);
+}
+.cl-banner .sr-who { display: flex; align-items: center; gap: 14px; }
+.cl-banner .sr-avatar {
+  flex: none; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: var(--surface-2);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.cl-banner .sr-who-text { flex: 1; min-width: 0; }
+.cl-banner .sr-name { font: var(--w-medium) var(--text-2xl)/1.2 var(--serif); letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-banner .sr-meta { margin-top: 2px; font-size: var(--text-s); color: var(--ink-3); }
+/* its figures side by side, as many to a row as fit */
+.cl-banner .sr-life {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 1px;
+  border-radius: var(--r-m); overflow: hidden; background: var(--line);
+}
+.cl-banner .sr-life-item { display: grid; align-content: start; gap: 2px; padding: 10px 12px; background: color-mix(in oklab, var(--surface-2) 70%, var(--surface)); min-width: 0; }
+.cl-banner .sr-life-item small { font-size: var(--text-xs); font-weight: var(--w-medium); color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+.cl-banner .sr-life-item b { font-size: var(--text-l); font-weight: var(--w-bold); line-height: 1.25; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-banner .sr-life-item > span { font-size: var(--text-s); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .cl-banned { color: var(--danger); }
 .cl-sources { display: flex; flex-wrap: wrap; gap: 6px; }
