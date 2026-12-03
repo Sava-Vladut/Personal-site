@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.221.1',
+    date: '2026-12-03',
+    changes: [
+      'Streamer stats: a channel looked up for the first time loads its whole history about twice as fast. Every year’s streams come in first and the split between games follows, so the charts fill in sooner.',
+      'The history starts loading as soon as the channel is looked up, and the page checks for more every 2 seconds instead of 4.',
+    ],
+  },
+  {
     version: '1.221.0',
     date: '2026-12-03',
     changes: [

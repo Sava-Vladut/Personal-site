@@ -140,7 +140,7 @@ export function useStreamer(login: string | null, again = 0): Got<Streamer> {
 
 const histories = new Map<string, { at: number; data: History }>();
 
-/** A channel's whole history, asked for again every few seconds while the server is still reading it. */
+/** A channel's whole history, asked for again every couple of seconds while the server is still reading it. */
 export function useHistory(login: string | null, on: boolean): { data: History | null; loading: boolean } {
   const [s, setS] = useState<{ login: string | null; data: History | null; loading: boolean }>({ login, data: login ? histories.get(login)?.data ?? null : null, loading: false });
   useEffect(() => {
@@ -151,13 +151,14 @@ export function useHistory(login: string | null, on: boolean): { data: History |
       get<History>(`/api/streamers/${encodeURIComponent(login)}/history`).then(
         (fresh) => {
           let data = fresh;
-          // while it's still reading, a poll that brought no new streams changes nothing (and redraws nothing)
+          // while it's still reading, a poll that brought no new streams or game minutes changes nothing (and redraws nothing)
           const before = histories.get(login)?.data;
-          if (before && before.streams.length === data.streams.length && before.streams.at(-1)?.[0] === data.streams.at(-1)?.[0]) data = before.syncing === fresh.syncing ? before : { ...before, syncing: fresh.syncing, known: fresh.known };
+          const same = before && before.streams.length === data.streams.length && before.streams.at(-1)?.[0] === data.streams.at(-1)?.[0] && Object.keys(before.mins).length === Object.keys(data.mins).length;
+          if (before && same && before.syncing === fresh.syncing) data = before;
           histories.set(login, { at: Date.now(), data });
           if (!alive) return;
           setS((p) => (p.login === login && p.data === data ? p : { login, data, loading: data.syncing }));
-          if (data.syncing) timer = window.setTimeout(ask, 4_000);
+          if (data.syncing) timer = window.setTimeout(ask, 2_000);
         },
         () => alive && setS({ login, data: histories.get(login)?.data ?? null, loading: false }),
       );

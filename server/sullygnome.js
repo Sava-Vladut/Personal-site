@@ -1,13 +1,14 @@
 // SullyGnome (https://sullygnome.com), read with its owner's permission: every stream a channel has had since 2015,
 // each with its start, length, average and peak viewers, minutes watched, followers gained and games, from the tables
-// its own pages load, a year at a time and 100 streams a page. Gently: one request at a time with a pause between, a
+// its own pages load, a year at a time and 100 streams a page. One request at a time with a short pause between, a
 // year that's over is read once and kept with the channel for good, and the year running now is looked at again at
-// most every REFRESH_MS, only its newest page.
+// most every REFRESH_MS, only its newest page. A new channel's streams come first, every year of them, and only then
+// each year's minutes per game, so its whole career is on the page well before the game split is settled.
 
 const DAY = 86_400_000;
 const BASE = 'https://sullygnome.com';
 const UA = 'Mozilla/5.0 (compatible; savavlad.com streamer stats)';
-const GAP_MS = 1_200;            // between two requests to SullyGnome, whoever asks
+const GAP_MS = 250;              // between two requests to SullyGnome, whoever asks (they answer in about 0.3 s)
 const REFRESH_MS = 3 * 3_600_000;
 const UNKNOWN_MS = 7 * DAY;      // a channel SullyGnome doesn't know is asked about again after this
 const PAGE = 100;                // the most streams its table gives at once
@@ -113,6 +114,7 @@ export function createSullyGnome({ fetch: get = globalThis.fetch, now = Date.now
     }
     const thisYear = new Date(t).getUTCFullYear();
     const first = Math.max(FIRST_YEAR, store.created ? new Date(store.created).getUTCFullYear() : FIRST_YEAR);
+    const read = new Set();
     for (let year = thisYear; year >= first; year--) {
       const kept = sg.years[year];
       if (kept?.done) continue;
@@ -122,13 +124,17 @@ export function createSullyGnome({ fetch: get = globalThis.fetch, now = Date.now
       const fresh = await streamsOfYear(sg.id, year, sg.games, newest);
       const byStart = new Map((newest ? kept.streams : []).map((s) => [s[0], s]));
       for (const s of fresh) byStart.set(s[0], s);
-      sg.years[year] = {
-        at: t,
-        done: year < thisYear ? 1 : 0,
-        streams: [...byStart.values()].sort((a, b) => b[0] - a[0]),
-        mins: year >= thisYear - 1 || !kept?.mins ? await gameMinutes(sg.id, year, sg.games) : kept.mins,
-      };
+      sg.years[year] = { at: t, done: year < thisYear ? 1 : 0, streams: [...byStart.values()].sort((a, b) => b[0] - a[0]), ...(kept?.mins ? { mins: kept.mins } : {}) };
+      if (year >= thisYear - 1) read.add(year);
       sg.at = t;
+      await save();
+    }
+    // then the minutes per game: a year that has none yet, or one just read that's still running (or just over); a year
+    // whose streams each played one game has nothing to share out
+    for (const year of Object.keys(sg.years).map(Number).sort((a, b) => b - a)) {
+      const y = sg.years[year];
+      if (y.mins && !read.has(year)) continue;
+      y.mins = y.streams.some((s) => s[6].length > 1) ? await gameMinutes(sg.id, year, sg.games) : {};
       await save();
     }
   }
@@ -154,16 +160,17 @@ export function createSullyGnome({ fetch: get = globalThis.fetch, now = Date.now
       syncing,
       streams: years.flatMap((y) => sg.years[y].streams.slice().reverse()),
       games: sg.games,
-      mins: Object.fromEntries(years.map((y) => [y, sg.years[y].mins ?? {}])),
+      // only the years whose minutes are in, so the page can tell when more arrive
+      mins: Object.fromEntries(years.filter((y) => sg.years[y].mins).map((y) => [y, sg.years[y].mins])),
     };
   }
 
-  /** Whether a channel's kept years are due a look (none yet, or the running year stale). */
+  /** Whether a channel's kept years are due a look (none yet, the running year stale, or a year's minutes missing). */
   function due(store) {
     const sg = store.sg;
     if (!sg?.id) return !(sg?.none && now() - sg.none < UNKNOWN_MS);
     const year = new Date(now()).getUTCFullYear();
-    return !sg.years[year] || now() - sg.years[year].at >= REFRESH_MS || !sg.years[year - 1]?.done;
+    return !sg.years[year] || now() - sg.years[year].at >= REFRESH_MS || !sg.years[year - 1]?.done || Object.values(sg.years).some((y) => !y.mins);
   }
 
   return { start, history, due, syncing: (login) => syncs.has(login) };

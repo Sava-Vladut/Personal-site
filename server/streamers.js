@@ -471,6 +471,8 @@ export function createStreamerHandler({ directory, channelsFile, sullyGnome = nu
     await chapters(store);
     await save(login, store);
     await trim();
+    // SullyGnome's history starts now, so it's under way before the page asks for it
+    if (sullyGnome?.due(store) && !sullyGnome.syncing(login)) sullyGnome.start(store, login, () => save(login, store));
 
     const liveId = user.stream?.id && user.stream.type !== 'rerun' ? user.stream.id : null;
     const games = {};

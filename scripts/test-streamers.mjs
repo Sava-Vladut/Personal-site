@@ -251,10 +251,11 @@ const { createSullyGnome, gamesOf } = await import('../server/sullygnome.js');
 const sgRow = (iso, min, avg, games = 'Just Chatting|Just_Chatting|https://static-cdn.jtvnw.net/ttv-boxart/509658-136x190.jpg?imwidth=100') =>
   ({ startDateTime: iso, length: min, avgviewers: avg, maxviewers: avg * 2, followergain: 7, viewminutes: avg * min, gamesplayed: games });
 
-/** A fake SullyGnome: alpha is channel 99, with 150 streams in 2025 and a few in 2026. */
+/** A fake SullyGnome: alpha is channel 99, with 150 streams in 2025 (one of them two games) and a few in 2026. */
 function fakeSully() {
   const asked = [];
   const y2025 = Array.from({ length: 150 }, (_, i) => sgRow(new Date(Date.UTC(2025, 11, 31) - i * DAY).toISOString(), 60, 10 + i));
+  y2025[3].gamesplayed += '|GTA V|GTA|https://static-cdn.jtvnw.net/ttv-boxart/32982_IGDB-136x190.jpg';
   let y2026 = [sgRow('2026-10-01T18:00:00Z', 120, 50)];
   const ok = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => body });
   const fetch = async (url) => {
@@ -282,7 +283,7 @@ test('SullyGnome: games come with their Twitch ids, and unknown ones by name', (
   ]);
 });
 
-test('SullyGnome: every page of a year is read once, the running year only its newest page again after 3 hours', async () => {
+test('SullyGnome: every year’s streams first, then minutes per game; a year over is read once, the running year’s newest page again after 3 hours', async () => {
   let t = Date.UTC(2026, 10, 1, 9);
   const sully = fakeSully();
   const sg = createSullyGnome({ fetch: sully.fetch, now: () => t, gap: 0 });
@@ -297,9 +298,22 @@ test('SullyGnome: every page of a year is read once, the running year only its n
   assert.deepEqual(h.streams.at(-1), [Date.UTC(2026, 9, 1, 18), 120, 50, 100, 7, 6000, ['509658']]);
   assert.deepEqual(h.games['509658'], ['Just Chatting', 'https://static-cdn.jtvnw.net/ttv-boxart/509658-52x72.jpg']);
   assert.equal(h.mins[2025]['509658'], 900);
-  assert.equal(saves, 2, 'saved after each year');
+  assert.deepEqual(h.mins[2026], {}, 'one game a stream: nothing to share out, nothing asked');
+  assert.equal(saves, 4, 'saved after each year’s streams, then after each year’s minutes');
   assert.equal(sully.asked.filter((p) => p.includes('/streams/2025/')).length, 2, 'two pages of 2025');
+  assert.deepEqual(sully.asked.filter((p) => p.includes('/games/')), ['/api/tables/channeltables/games/2025/99/%20/1/2/desc/0/100']);
+  assert.ok(sully.asked.findIndex((p) => p.includes('/games/')) > sully.asked.findLastIndex((p) => p.includes('/streams/')), 'every year’s streams before any minutes');
   assert.equal(sg.due(store), false);
+
+  // the minutes didn't come (SullyGnome stopped answering in between): only they are asked for next time
+  delete store.sg.years[2025].mins;
+  assert.deepEqual(Object.keys(sg.history(store, 'alpha').mins), ['2026'], 'only the years whose minutes are in');
+  assert.equal(sg.due(store), true);
+  sully.asked.length = 0;
+  sg.start(store, 'alpha', async () => {});
+  while (sg.syncing('alpha')) await new Promise((ok) => setTimeout(ok, 5));
+  assert.deepEqual(sully.asked, ['/api/tables/channeltables/games/2025/99/%20/1/2/desc/0/100']);
+  assert.equal(sg.history(store, 'alpha').mins[2025]['509658'], 900);
 
   sully.asked.length = 0;
   t += 4 * 3_600_000;
@@ -337,9 +351,10 @@ test('the history is asked for through the streamer API once the channel’s bee
   assert.equal((await ask()).status, 404, 'not before the channel is looked up');
   const report = await call(h, '/api/streamers/alpha');
   assert.equal(report.body.history, true);
+  await new Promise((ok) => setTimeout(ok, 0));
+  assert.ok(sully.asked.includes('/channel/alpha'), 'the history starts with the report, before the page asks');
   const first = await ask();
   assert.equal(first.status, 200);
-  assert.equal(first.body.syncing, true);
   let last = first;
   for (let i = 0; i < 200 && last.body.syncing; i++) (await new Promise((ok) => setTimeout(ok, 5))), (last = await ask());
   assert.equal(last.body.syncing, false);
