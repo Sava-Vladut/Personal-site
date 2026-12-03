@@ -247,6 +247,10 @@ test('the games tab: the time as a strip, the games in a table to sort', async (
   assert.ok(segs.length >= 2);
   const shares = segs.map((s) => parseFloat(s.querySelector('em').textContent));
   assert.ok(Math.abs(shares.reduce((a, b) => a + b, 0) - 100) < 1.5, 'the shares make the whole');
+  // each segment knows where it starts along the strip, so the reveal reaches its label in turn
+  const starts = segs.map((s) => parseFloat(s.style.getPropertyValue('--at')));
+  assert.equal(starts[0], 0);
+  assert.ok(starts.every((x, i) => i === 0 || (x > starts[i - 1] && x < 1)), 'in order, inside the strip');
   const rows = () => p.$$('.sr-gt-row:not(.sr-gt-headrow) .sr-gt-game b').map((b) => b.textContent);
   assert.deepEqual(rows().slice(0, 1), ['Path of Exile'], 'most hours first');
   await p.click(p.$$('.sr-gt-headrow button').find((b) => /Last seen/.test(b.textContent)));

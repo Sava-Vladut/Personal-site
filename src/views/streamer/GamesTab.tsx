@@ -31,6 +31,10 @@ function Distribution({ a, colorOf, range }: Ctx) {
   const top = a.games.filter((g) => g.ms / total >= 0.025).slice(0, 8);
   const rest = a.games.filter((g) => !top.includes(g));
   const restMs = rest.reduce((x, g) => x + g.ms, 0);
+  // where each segment starts along the strip (0 … 1), so its label shows as the reveal reaches it
+  const whole = top.reduce((x, g) => x + g.ms, restMs) || 1;
+  let before = 0;
+  const at = (ms: number) => ((before += ms) - ms) / whole;
   return (
     <section class="card sr-block sr-dist wide">
       <header class="sr-head">
@@ -40,19 +44,19 @@ function Distribution({ a, colorOf, range }: Ctx) {
         </div>
       </header>
       <div class="sr-dist-strip">
-        {top.map((g, i) => (
-          <span class="sr-dist-seg" style={{ flexGrow: g.ms, '--c': colorOf(g.id), '--k': i }} {...tipProps(() => (
+        {top.map((g) => (
+          <span key={g.id} class="sr-dist-seg" style={{ flexGrow: g.ms, '--c': colorOf(g.id), '--at': at(g.ms) }} {...tipProps(() => (
             <Tip title={g.name} rows={[[t('Hours streamed'), hours(g.ms), true], [t('Share of the time'), share(g.ms, total)], [t('Streams'), num(g.streams)]]} />
           ), `${g.name}: ${share(g.ms, total)}`)}>
-            <em>{share(g.ms, total)}</em>
+            <em><span>{share(g.ms, total)}</span></em>
             <span class="sr-dist-art" style={g.box ? { backgroundImage: `url("${boxArt(g.box, 90, 120)}")` } : undefined} />
           </span>
         ))}
         {restMs > 0 && (
-          <span class="sr-dist-seg other" style={{ flexGrow: restMs, '--k': top.length }} {...tipProps(() => (
+          <span key="other" class="sr-dist-seg other" style={{ flexGrow: restMs, '--at': at(restMs) }} {...tipProps(() => (
             <Tip title={t('Other games')} rows={[[t('Hours streamed'), hours(restMs), true], [t('Share of the time'), share(restMs, total)], [t('Games'), num(rest.length)]]} />
           ), `${t('Other games')}: ${share(restMs, total)}`)}>
-            <em>{share(restMs, total)}</em>
+            <em><span>{share(restMs, total)}</span></em>
             <span class="sr-dist-art"><Icon name="device-gamepad-2" size={22} /></span>
           </span>
         )}

@@ -293,18 +293,32 @@
 
 /* ---------- games: the time as a strip of covers, then the table ---------- */
 
-.sr-dist-strip { display: flex; gap: 2px; height: 116px; border-radius: var(--r-m); overflow: hidden; }
+/* coming in: the strip is uncovered left to right in one sweep (nothing stretched), each cover settles from a little
+   zoomed in as the sweep reaches it, then its share rises into the label; a new range slides the widths over */
+.sr-dist-strip {
+  display: flex; gap: 2px; height: 116px; border-radius: var(--r-m); overflow: hidden;
+  animation: sr-dist-sweep 1.1s var(--ease-emph) 0.1s backwards;
+}
 .sr-dist-seg {
-  flex: 1 1 0; min-width: 6px; display: grid; grid-template-rows: 22px minmax(0, 1fr); outline: none; position: relative;
-  transform-origin: left; animation: grow-x var(--dur-5) var(--ease-emph) calc(0.1s + var(--k, 0) * 40ms) backwards;
+  flex: 1 1 0; min-width: 6px; display: grid; grid-template-rows: 22px minmax(0, 1fr); outline: none; position: relative; overflow: hidden;
+  transition: flex-grow var(--dur-4) var(--ease-emph);
 }
 .sr-dist-seg em {
   display: grid; place-items: center; overflow: hidden; white-space: nowrap; font: normal var(--w-bold) var(--text-xs)/1 var(--sans); font-variant-numeric: tabular-nums;
-  background: var(--ink); color: var(--on-ink);
+  background: var(--ink); color: var(--on-ink); position: relative; z-index: 1;
 }
+.sr-dist-seg em span { display: inline-block; animation: sr-dist-label var(--dur-3) var(--ease-emph) calc(0.3s + var(--at, 0) * 0.55s) backwards; }
 .sr-dist-art {
   display: grid; place-items: center; background: color-mix(in oklab, var(--c, var(--ink-3)) 55%, var(--surface-2)) left center / auto 100% repeat-x; color: var(--ink-3);
   transition: filter var(--dur-1);
+  animation: sr-dist-settle 1.2s var(--ease-emph) calc(0.1s + var(--at, 0) * 0.45s) backwards;
+}
+@keyframes sr-dist-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes sr-dist-settle { from { transform: scale(1.14); opacity: 0.35; } }
+@keyframes sr-dist-label { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sr-dist-strip, .sr-dist-art, .sr-dist-seg em span { animation: none; }
+  .sr-dist-seg { transition: none; }
 }
 .sr-dist-seg.other .sr-dist-art { background-color: color-mix(in oklab, var(--ink-3) 22%, var(--surface-2)); }
 @media (hover: hover) { .sr-dist-seg:hover .sr-dist-art { filter: brightness(1.12); } }

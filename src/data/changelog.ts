@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.221.4',
+    date: '2026-12-03',
+    changes: [
+      'Streamer stats: the Stream time distribution strip has a new animation. It sweeps in from the left without stretching the game covers, each cover settles into place as the sweep reaches it, and the percentages rise into their labels.',
+      'Picking another range slides the games to their new widths.',
+    ],
+  },
+  {
     version: '1.221.3',
     date: '2026-12-03',
     changes: [
