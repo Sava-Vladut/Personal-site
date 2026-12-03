@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.221.0',
+    date: '2026-12-03',
+    changes: [
+      'Chat logs: Activity is now a calendar like Streamer stats’ Streams by calendar day. Every year is stacked newest first and drawn to fit the screen, with no sideways scrolling, and the days are shaded in purple.',
+      'Each year shows its message count by its name, with its days, streaks and time in chat under it. Older years load as you scroll down to them, and tapping a day still opens its messages.',
+    ],
+  },
+  {
     version: '1.220.0',
     date: '2026-12-03',
     changes: [

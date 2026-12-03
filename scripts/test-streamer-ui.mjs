@@ -231,9 +231,9 @@ test('the overview: the header, eight figures, the career, the latest streams, t
 
 test('the streams tab: a calendar a year to a row, back to the first stream, a game to pick', async () => {
   const p = await open('channel=alpha&tab=streams', { width: 1300 });
-  const years = p.$$('.sr-cal-year svg');
+  const years = p.$$('.cal-year svg');
   assert.equal(years.length, new Date().getFullYear() - 2023 + 1, 'every year since 2023');
-  const cells = p.$$('.sr-cal-year rect');
+  const cells = p.$$('.cal-year rect');
   assert.ok(cells.length > 365 * 2, 'a cell a day');
   assert.ok(cells.some((r) => /^l[1-5]$/.test(r.getAttribute('class'))), 'days live shaded');
   assert.ok(cells.some((r) => r.getAttribute('class') === 'l0'), 'days off left plain');

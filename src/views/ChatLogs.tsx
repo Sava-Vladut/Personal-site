@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { goBack, navigate } from '../lib/router';
-import { WEEKDAYS, addDays, formatDate, keyOf, monthLabel, parseKey, shortDate, startOfWeek, timeLabel, todayKey } from '../lib/dates';
+import { addDays, formatDate, keyOf, monthLabel, parseKey, shortDate, timeLabel, todayKey } from '../lib/dates';
 import { cleanLogin, loadEmotes, loadMonth, lookup, recentPairs, rememberPair, search, sourceName, streamsOf, timeIn, unwatch, useLoad, useYearDays, watch, watchList, type Line, type Lookup, type Pair, type Stream, type WatchList } from '../lib/chatlogs';
 import { hours } from '../lib/streamer';
 import type { Emotes } from '../lib/emotes';
 import { signIn, signOut } from '../lib/auth';
-import { ChartCard, HeatLegend, RevealStack, TipRow, tipProps } from '../components/charts';
+import { ChartCard, RevealStack, TipRow } from '../components/charts';
+import { CalendarYear } from '../components/CalendarYear';
 import { ChatText } from '../components/ChatText';
 import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
@@ -194,7 +195,7 @@ function Report({ d, query, onRecord, onRefresh, refreshing }: { d: Lookup; quer
         </section>
       ) : (
         <>
-          <Activity d={d} year={year} years={years} day={day} onYear={(y) => set({ year: y, day: null })} onDay={(k) => set({ month: k.slice(0, 7), day: k === day ? null : k })} />
+          <Activity d={d} years={years} day={day} onDay={(k) => set({ year: Number(k.slice(0, 4)), month: k.slice(0, 7), day: k === day ? null : k })} />
           <Messages key={`${month}|${day}`} d={d} emotes={emotes} month={month} day={day} year={year} onMonth={(m) => set({ year: Number(m.slice(0, 4)), month: m, day: null })} onAll={() => set({ day: null })} />
           <p class="sr-small cl-foot">
             {t('Logged since {date}.', { date: monthName(first) })}{' '}
@@ -246,24 +247,67 @@ function Banner({ d, onRefresh, refreshing }: { d: Lookup; onRefresh: () => void
 
 /* ---------- the year in days, GitHub style ---------- */
 
-function Activity({ d, year, years, day, onYear, onDay }: { d: Lookup; year: number; years: number[]; day: string | null; onYear: (y: number) => void; onDay: (k: string) => void }) {
-  const a = useYearDays(d.channel.login, d.user.login, year, d.months);
-  const scroller = useRef<HTMLDivElement>(null);
-  const today = todayKey();
-  const start = `${year}-01-01`;
-  const end = year === new Date().getFullYear() ? today : `${year}-12-31`;
-  const first = startOfWeek(start, 1);
-  const weeks = Math.ceil((Math.round((parseKey(end).getTime() - parseKey(first).getTime()) / 864e5) + 1) / 7);
-  const days = a.days;
-  const reading = a.waiting.size > 0;
+/**
+ * Every day they wrote, a year to a row like Streamer stats' calendar, newest first. A day opens its lines. The
+ * newest year reads its months at once; each older one when it comes near the screen, so a long history doesn't ask
+ * for every month at the start.
+ */
+function Activity({ d, years, day, onDay }: { d: Lookup; years: number[]; day: string | null; onDay: (k: string) => void }) {
+  return (
+    <ChartCard
+      wide
+      title={t('Activity')}
+      sub={t('Every day they wrote, a year to a row. Pick a day to read it.')}
+      legend={(
+        <p class="cal-key" aria-hidden="true">
+          <span>{t('Less')}</span>
+          {[1, 2, 3, 4, 5].map((l) => <i class={`l${l}`} />)}
+          <span>{t('More')}</span>
+        </p>
+      )}
+    >
+      <div class="cal-years">
+        {years.map((y, i) => <ActivityYear key={y} d={d} year={y} now={i === 0} day={day} onDay={onDay} />)}
+      </div>
+    </ChartCard>
+  );
+}
 
-  // five shades by the days' own spread, so a quiet chatter's busy day still looks busy
+const NO_MONTHS: string[] = [];
+
+function ActivityYear({ d, year, now, day, onDay }: { d: Lookup; year: number; now: boolean; day: string | null; onDay: (k: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(now || (day?.startsWith(`${year}-`) ?? false));
+  useEffect(() => {
+    if (near) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return setNear(true);
+    const io = new IntersectionObserver((rows) => {
+      if (rows.some((r) => r.isIntersecting)) {
+        setNear(true);
+        io.disconnect();
+      }
+    }, { rootMargin: '400px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
+  const a = useYearDays(d.channel.login, d.user.login, year, near ? d.months : NO_MONTHS);
+  const days = a.days;
+  const logged = useMemo(() => new Set(d.months), [d.months]);
+  const reading = !near || a.waiting.size > 0;
+
+  // five shades by the year's own spread, so a quiet chatter's busy day still looks busy
   const cuts = useMemo(() => {
     const v = Object.values(days).filter((n) => n > 0).sort((x, y) => x - y);
     if (!v.length) return [1, 1, 1, 1];
     return [0.2, 0.4, 0.6, 0.8].map((q) => v[Math.min(v.length - 1, Math.floor(q * v.length))]);
   }, [days]);
-  const level = (n: number) => (n <= 0 ? 0 : 1 + cuts.filter((c) => n > c).length);
+  const cls = (k: string) => {
+    const m = k.slice(0, 7);
+    if (logged.has(m) && (!near || a.waiting.has(m))) return 'wait';
+    const n = days[k] ?? 0;
+    return n <= 0 ? 'l0' : `l${1 + cuts.filter((c) => n > c).length}`;
+  };
 
   const stats = useMemo(() => {
     const keys = Object.keys(days).filter((k) => days[k] > 0).sort();
@@ -278,61 +322,29 @@ function Activity({ d, year, years, day, onYear, onDay }: { d: Lookup; year: num
     return { active: keys.length, best, busiest, time: timeIn(a.streams), streams: a.streams.length, longest };
   }, [days, a.streams]);
 
-  // the newest weeks are what's wanted first: on a phone the grid starts scrolled to its end
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [year]);
-
   return (
-    <ChartCard
-      wide
-      title={t('Activity')}
-      sub={reading ? t('Reading {year}… {done} of {n} months', { year, done: a.done, n: a.of }) : t('{n} in {year}', { n: `${num(a.total)} ${noun(a.total, 'message', 'messages')}`, year })}
-      legend={<HeatLegend />}
-    >
-      {years.length > 1 && (
-        <div class="chips cl-years" role="toolbar" aria-label={t('Year')}>
-          {years.map((y) => <button class="chip" aria-pressed={y === year} onClick={() => onYear(y)}>{y}</button>)}
-        </div>
-      )}
-      <div class="cl-heat" ref={scroller}>
-        <div class="cl-heat-in" style={{ '--weeks': weeks }}>
-          <span />
-          {Array.from({ length: weeks }, (_, w) => {
-            const k = addDays(first, w * 7);
-            const sunday = addDays(k, 6);
-            const label = w === 0 ? (k.startsWith(`${year}-`) ? k : start) : sunday.slice(8) <= '07' ? sunday : null;
-            return <span class="cl-heat-month">{label ? formatDate(parseKey(label), { month: 'short' }) : ''}</span>;
-          })}
-          {[0, 1, 2, 3, 4, 5, 6].map((row) => (
+    <div ref={ref} class="cl-year">
+      <CalendarYear
+        year={year}
+        from={`${d.months[0]}-01`}
+        to={todayKey()}
+        cls={cls}
+        label={t('Messages in {year}', { year: String(year) })}
+        note={reading ? (near ? t('Reading… {done} of {n} months', { done: a.done, n: a.of }) : undefined) : `${num(a.total)} ${noun(a.total, 'message', 'messages')}`}
+        picked={day}
+        can={(k) => (days[k] ?? 0) > 0}
+        onPick={onDay}
+        tip={(k) => {
+          const n = days[k] ?? 0;
+          return (
             <>
-              <span class="tick-html left cl-heat-day">{row % 2 === 0 ? WEEKDAYS[row].slice(0, 3) : ''}</span>
-              {Array.from({ length: weeks }, (_, w) => {
-                const k = addDays(first, w * 7 + row);
-                if (k < start || k > end) return <span class="cl-cell out" />;
-                const n = days[k] ?? 0;
-                return (
-                  <button
-                    class={`heat-cell cl-cell s${level(n)}${a.waiting.has(k.slice(0, 7)) ? ' wait' : ''}`}
-                    style={{ '--t': (w / weeks).toFixed(3) }}
-                    aria-pressed={k === day}
-                    disabled={!n}
-                    onClick={() => onDay(k)}
-                    {...tipProps(() => (
-                      <>
-                        <div class="tip-title">{longDay(k)}</div>
-                        <TipRow value={n ? num(n) : t('none')} label={noun(n, 'message', 'messages')} />
-                        {a.time[k] !== undefined && <TipRow value={inChat(a.time[k])} label={t('in chat')} />}
-                      </>
-                    ), `${longDay(k)}: ${n}`)}
-                  />
-                );
-              })}
+              <div class="tip-title">{longDay(k)}</div>
+              {cls(k) === 'wait' ? <TipRow value="…" label={t('Loading…')} /> : <TipRow value={n ? num(n) : t('none')} label={noun(n, 'message', 'messages')} />}
+              {a.time[k] !== undefined && <TipRow value={inChat(a.time[k])} label={t('in chat')} />}
             </>
-          ))}
-        </div>
-      </div>
+          );
+        }}
+      />
       {a.error && <p class="hint danger">{a.error}</p>}
       {!reading && stats.active > 0 && (
         <div class="cl-facts">
@@ -351,7 +363,7 @@ function Activity({ d, year, years, day, onYear, onDay }: { d: Lookup; year: num
           )}
         </div>
       )}
-    </ChartCard>
+    </div>
   );
 }
 

@@ -1,13 +1,14 @@
 // Streamer stats, Streams: every day of the career on a calendar, when in the week they're live, and every stream.
 import { useMemo, useState } from 'preact/hooks';
-import { WEEKDAYS, formatDate, keyOf, monthShort, timeLabel } from '../../lib/dates';
-import { clock, gameName, hours, overTime, unitStart, type Analysis, type Period } from '../../lib/streamer';
+import { WEEKDAYS, formatDate, keyOf, timeLabel } from '../../lib/dates';
+import { clock, gameName, hours, overTime, type Analysis, type Period } from '../../lib/streamer';
 import { compact } from '../../lib/twitch';
-import { ChartCard, hideTip, moveTip, showTip, tipProps, useWidth } from '../../components/charts';
+import { ChartCard, tipProps } from '../../components/charts';
+import { CalendarYear } from '../../components/CalendarYear';
 import { Icon } from '../../components/icons';
 import { Select } from '../../components/Select';
 import { count, t } from '../../lib/i18n';
-import { DAY, HOUR, RangePill, Tip, day, hm, longDay, num, signed, type Ctx } from './shared';
+import { HOUR, RangePill, Tip, day, hm, longDay, num, signed, type Ctx } from './shared';
 
 export function StreamsTab(x: Ctx) {
   const { d, a, r, onRange, loading } = x;
@@ -84,10 +85,10 @@ function CalendarHeat({ d }: Ctx) {
           <Select class="sr-select" label={t('Measure')} value={metric} options={CAL_METRICS} onChange={setMetric} />
         </div>
       </header>
-      <div class="sr-cal-years">
+      <div class="cal-years">
         {years.map((y) => <CalYear year={y} from={first} to={d.now} byKey={byKey} value={value} level={level} metric={metric} played={played} named={(g) => gameName(d, g)} />)}
       </div>
-      <p class="sr-cal-key" aria-hidden="true">
+      <p class="cal-key" aria-hidden="true">
         <span>{t('Less')}</span>
         {Array.from({ length: LEVELS }, (_, i) => <i class={`l${i + 1}`} />)}
         <span>{t('More')}</span>
@@ -98,44 +99,24 @@ function CalendarHeat({ d }: Ctx) {
   );
 }
 
-/** One year of the calendar: weeks across, Monday to Sunday down; one tooltip handler for all of its days. */
+/** One year of the calendar, each day shaded by the measure picked. */
 function CalYear({ year, from, to, byKey, value, level, metric, played, named }: {
   year: number; from: number; to: number; byKey: Map<string, Period>; value: (p: Period) => number | null; level: (v: number | null) => number;
   metric: CalMetric; played: (p: Period) => number; named: (g: string) => string;
 }) {
-  const [ref, W] = useWidth();
-  const jan1 = new Date(year, 0, 1).getTime();
-  const mon = unitStart(jan1, 'week');
-  // the year on a row of its own, the months under it, then the days: no label sits on another
-  const L = 30, T = 36;
-  const cols = 54;
-  const cell = Math.max(5, Math.min(16, Math.floor((W - L) / cols)));
-  const gap = cell >= 10 ? 2 : 1;
-  const w = L + cols * cell, h = T + 7 * cell;
-  // each day of the year: its place, and what it holds
-  const days = useMemo(() => {
-    const out: { at: number; col: number; row: number; p: Period | undefined }[] = [];
-    for (const at = new Date(jan1); at.getFullYear() === year; at.setDate(at.getDate() + 1)) {
-      const ms = at.getTime();
-      if (ms + DAY <= unitStart(from, 'day') || ms > to) continue;
-      const off = Math.round((ms - mon) / DAY);
-      out.push({ at: ms, col: Math.floor(off / 7), row: (at.getDay() + 6) % 7, p: byKey.get(keyOf(at)) });
-    }
-    return out;
-  }, [year, from, to, byKey]);
-  const grid = useMemo(() => new Map(days.map((x) => [x.col * 7 + x.row, x])), [days]);
-  const months = Array.from({ length: 12 }, (_, m) => {
-    const at = new Date(year, m, 1).getTime();
-    return { m, col: Math.floor(Math.round((at - mon) / DAY) / 7) };
-  });
-
-  const tip = (x: (typeof days)[number]) => {
-    const p = x.p;
-    if (!p || played(p) < 60_000) return <Tip title={longDay(x.at)} rows={[[t('No stream'), '']]} />;
+  const cls = (key: string) => {
+    const p = byKey.get(key);
+    if (!p || played(p) < 60_000) return 'l0';
+    const v = value(p);
+    return v === null ? 'unk' : `l${level(v)}`;
+  };
+  const tip = (key: string, at: number) => {
+    const p = byKey.get(key);
+    if (!p || played(p) < 60_000) return <Tip title={longDay(at)} rows={[[t('No stream'), '']]} />;
     const v = value(p);
     return (
       <Tip
-        title={formatDate(x.at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        title={formatDate(at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         rows={[
           [t('Hours streamed'), hours(played(p)), metric === 'hours'],
           [t('Average viewers'), p.avg !== null ? num(p.avg) : '—', metric === 'avg'],
@@ -147,39 +128,7 @@ function CalYear({ year, from, to, byKey, value, level, metric, played, named }:
       />
     );
   };
-  const at = (e: PointerEvent) => {
-    const box = (e.currentTarget as SVGElement).getBoundingClientRect();
-    const col = Math.floor((e.clientX - box.left - L) / cell), row = Math.floor((e.clientY - box.top - T) / cell);
-    return col >= 0 && row >= 0 && row < 7 ? grid.get(col * 7 + row) : undefined;
-  };
-  const over = (e: PointerEvent) => {
-    const x = at(e);
-    if (x) moveTip(e.clientX, e.clientY, () => tip(x));
-    else if (e.pointerType === 'mouse') hideTip();
-  };
-  const down = (e: PointerEvent) => {
-    const x = at(e);
-    if (x) showTip(e.clientX, e.clientY, tip(x));
-  };
-
-  return (
-    <div ref={ref} class="sr-cal-year">
-      {W > 0 && (
-        <svg width={w} height={h} role="img" aria-label={t('Streams in {year}', { year: String(year) })}
-          onPointerMove={over} onPointerDown={down} onPointerLeave={(e: PointerEvent) => e.pointerType === 'mouse' && hideTip()}>
-          <text x={0} y={15} class="sr-cal-y">{year}</text>
-          {months.map(({ m, col }) => col >= 0 && col < cols - 2 && <text x={L + Math.max(0, col) * cell} y={T - 6} class="tick">{monthShort(year, m)}</text>)}
-          {[0, 2, 4].map((row) => <text x={0} y={T + row * cell + cell - 2} class="tick sr-cal-wd">{WEEKDAYS[row]}</text>)}
-          {days.map((x) => {
-            const v = x.p ? value(x.p) : null;
-            const live = !!x.p && played(x.p) >= 60_000;
-            const cls = !live ? 'l0' : v === null ? 'unk' : `l${level(v)}`;
-            return <rect x={L + x.col * cell} y={T + x.row * cell} width={cell - gap} height={cell - gap} rx={Math.min(3, cell / 4)} class={cls} />;
-          })}
-        </svg>
-      )}
-    </div>
-  );
+  return <CalendarYear year={year} from={keyOf(new Date(from))} to={keyOf(new Date(to))} cls={cls} tip={tip} label={t('Streams in {year}', { year: String(year) })} />;
 }
 
 /** How often they're live at each hour of each weekday, in the viewer's time. */

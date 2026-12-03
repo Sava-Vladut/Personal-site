@@ -287,25 +287,9 @@
 }
 .sr-select > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-select svg { flex: none; color: var(--ink-3); }
-.sr-cal-years { display: grid; gap: 10px; }
-.sr-cal-year { overflow-x: auto; scrollbar-width: thin; }
-.sr-cal-year svg { display: block; touch-action: pan-x pan-y; }
-.sr-cal-y { font: var(--w-bold) var(--text-m)/1 var(--sans); fill: var(--ink); font-variant-numeric: tabular-nums; }
-/* the calendar isn't in a .chart, so its labels get the chart's tick look here (unstyled, SVG text is black: unreadable on dark) */
-:is(.sr-cal, .sr-overview) .tick { font: var(--w-medium) var(--text-xs) var(--sans); fill: var(--ink-3); }
-.sr-cal-wd { font-size: var(--text-xs); }
-.sr-cal rect, .sr-cal-key i { fill: var(--c); background: var(--c); }
-.sr-cal :is(rect, i).l0 { --c: var(--surface-2); }
-.sr-cal :is(rect, i).unk { --c: color-mix(in oklab, var(--ink-3) 30%, var(--surface-2)); }
-.sr-cal :is(rect, i).l1 { --c: color-mix(in oklab, var(--accent) 22%, var(--surface-2)); }
-.sr-cal :is(rect, i).l2 { --c: color-mix(in oklab, var(--accent) 40%, var(--surface-2)); }
-.sr-cal :is(rect, i).l3 { --c: color-mix(in oklab, var(--accent) 58%, var(--surface-2)); }
-.sr-cal :is(rect, i).l4 { --c: color-mix(in oklab, var(--accent) 78%, var(--surface-2)); }
-.sr-cal :is(rect, i).l5 { --c: var(--accent); }
-.sr-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--ink-3); }
-.sr-cal-key i { width: 11px; height: 11px; border-radius: var(--r-2xs); }
-.sr-cal-key span + i.l0 { margin-left: 12px; }
-.sr-cal-key span + i.unk { margin-left: 8px; }
+/* the overview's charts aren't in a .chart, so their labels get the chart's tick look here (unstyled, SVG text is black: unreadable on dark) */
+.sr-overview .tick { font: var(--w-medium) var(--text-xs) var(--sans); fill: var(--ink-3); }
+/* the calendar's years: components/CalendarYear.tsx, styled in stats.css */
 
 /* ---------- games: the time as a strip of covers, then the table ---------- */
 

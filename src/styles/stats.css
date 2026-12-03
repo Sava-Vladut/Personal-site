@@ -388,3 +388,29 @@ html:not([data-nav]) { transition: --accent var(--dur-3) ease; }
 .era-song { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--text-m); color: var(--ink-2); }
 .era-song span { color: var(--ink-3); }
 @media (hover: hover) { .era-song:hover b { text-decoration: underline; } }
+
+/* ---------- a year of days, GitHub style (components/CalendarYear.tsx): Streamer stats, Chat logs ---------- */
+
+.cal-years { display: grid; gap: 10px; }
+.cal-year { overflow-x: auto; scrollbar-width: thin; }
+.cal-year svg { display: block; touch-action: pan-x pan-y; }
+.cal-year svg.picks { cursor: pointer; }
+/* it isn't in a .chart, so its labels get the chart's tick look here (unstyled, SVG text is black: unreadable on dark) */
+.cal-year .tick { font: var(--w-medium) var(--text-xs) var(--sans); fill: var(--ink-3); }
+.cal-y { font: var(--w-bold) var(--text-m)/1 var(--sans); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.cal-note { font-size: var(--text-s); font-weight: var(--w-medium); fill: var(--ink-3); }
+.cal-year rect, .cal-key i { fill: var(--c); background: var(--c); transition: fill var(--dur-3) var(--ease), opacity var(--dur-3) var(--ease); }
+:is(.cal-year rect, .cal-key i).l0 { --c: var(--surface-2); }
+:is(.cal-year rect, .cal-key i).unk { --c: color-mix(in oklab, var(--ink-3) 30%, var(--surface-2)); }
+:is(.cal-year rect, .cal-key i).l1 { --c: color-mix(in oklab, var(--accent) 22%, var(--surface-2)); }
+:is(.cal-year rect, .cal-key i).l2 { --c: color-mix(in oklab, var(--accent) 40%, var(--surface-2)); }
+:is(.cal-year rect, .cal-key i).l3 { --c: color-mix(in oklab, var(--accent) 58%, var(--surface-2)); }
+:is(.cal-year rect, .cal-key i).l4 { --c: color-mix(in oklab, var(--accent) 78%, var(--surface-2)); }
+:is(.cal-year rect, .cal-key i).l5 { --c: var(--accent); }
+/* a month still on its way: its days wait dimmed, then fill in */
+.cal-year rect.wait { --c: var(--surface-2); opacity: 0.5; }
+.cal-year rect.on { stroke: var(--ink); stroke-width: 1.5px; }
+.cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--ink-3); }
+.cal-key i { width: 11px; height: 11px; border-radius: var(--r-2xs); }
+.cal-key span + i.l0 { margin-left: 12px; }
+.cal-key span + i.unk { margin-left: 8px; }
