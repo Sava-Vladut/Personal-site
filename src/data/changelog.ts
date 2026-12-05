@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.221.6',
+    date: '2026-12-05',
+    changes: [
+      'Chat logs and Watch live: the explanation cards under the search are gone.',
+      'The search boxes sit centered in the header instead of stretching across it.',
+    ],
+  },
+  {
     version: '1.221.5',
     date: '2026-12-05',
     changes: [

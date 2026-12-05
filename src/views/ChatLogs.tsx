@@ -127,12 +127,7 @@ export function ChatLogs({ query }: { query: URLSearchParams }) {
         </div>
       ) : key ? (
         <p class="empty-note center loading-note">{t('Asking the log archives about {user} in {channel}…', { user, channel })}</p>
-      ) : (
-        <section class="card sr-note cl-intro">
-          <p>{t('Type a channel and a user to see what they wrote in its chat.')}</p>
-          <p>{t('Logs come from the public Twitch log archives, the last 24 hours of any channel’s chat, and the channels recorded here. Small channels that no archive covers can be recorded here from now on.')}</p>
-        </section>
-      )}
+      ) : null}
 
       <RecordedSheet open={sheet !== null} add={sheet ?? ''} onClose={() => setSheet(null)} onChange={() => setAgain((n) => n + 1)} />
     </div>

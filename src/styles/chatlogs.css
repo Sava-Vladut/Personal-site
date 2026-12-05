@@ -7,13 +7,13 @@
 
 /* ---------- the header: a channel and a user ---------- */
 
-.cl-find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; margin-top: 4px; }
+.cl-find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; margin-top: 4px; width: 100%; max-width: 760px; margin-inline: auto; }
+.cl-find ~ .chips { justify-content: safe center; }
 .cl-find .search { min-width: 0; margin: 0; background: color-mix(in oklab, var(--surface-2) 60%, var(--bg)); }
 @media (max-width: 559.98px) {
   .cl-find { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .cl-find .btn { grid-column: 1 / -1; }
 }
-.cl-intro p:first-child { color: var(--ink); }
 
 /* ---------- who, and where the logs come from ---------- */
 

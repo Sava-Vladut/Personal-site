@@ -182,12 +182,6 @@ export function Watch({ query }: { query: URLSearchParams }) {
           <PageHead title={t('Watch live')} back={() => goBack()} subtitle={t('A Twitch stream, a few seconds behind live')} />
           <Find channel="" recent={recent} go={go} />
         </div>
-        <section class="card sr-note cl-intro">
-          <p>{t('Type a Twitch channel to watch it live, with its chat and emotes beside the video.')}</p>
-          <p>{t('Most players wait 15 seconds behind Twitch’s newest video. This one waits 5, with enough kept loaded to play without stopping.')}</p>
-          <p>{t('Low latency, in the player’s settings, plays the video Twitch is still making as it streams in, like Twitch’s own player: a few seconds closer to live, at a quality picked for the player instead of for your connection.')}</p>
-          <p>{t('Tap the video for its buttons, double-tap it to hide or show the chat.')}</p>
-        </section>
       </div>
     );
   }
