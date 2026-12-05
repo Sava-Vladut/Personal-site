@@ -136,7 +136,7 @@ const UI = `notebook chart-bar plus settings search x chevron-left chevron-right
   replace abc accessible text-caption layout-sidebar
   row-insert-top row-insert-bottom column-insert-left column-insert-right row-remove column-remove table-minus
   message message-plus message-x message-up message-down messages messages-off
-  file-type-docx photo-edit cards swords brand-windows diamond browser medal
+  file-type-docx photo-edit cards swords diamond browser medal
   barbell dumbbell weight run bike swimming treadmill jump-rope yoga stretching stretching-2 karate gymnastics walk stairs-up
   heartbeat activity bolt target stopwatch scale body-scan massage footsteps route ruler-measure stack-2 wave-sine
   ball-bowling ball-volleyball cylinder history calendar-stats chart-line chart-histogram chart-area-line arrow-big-up-lines

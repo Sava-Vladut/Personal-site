@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.221.5',
+    date: '2026-12-05',
+    changes: [
+      'Settings: the Windows app is gone, along with its download.',
+    ],
+  },
+  {
     version: '1.221.4',
     date: '2026-12-03',
     changes: [
