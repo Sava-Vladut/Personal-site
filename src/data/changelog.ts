@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.222.0',
+    date: '2026-12-06',
+    changes: [
+      'Song of the day: the picker shows the song playing on Spotify right now at the top; tap it to make it the day’s song.',
+      'Synced Spotify playlists are read in full once a day from any page of the app, not only when you open Music.',
+    ],
+  },
+  {
     version: '1.221.6',
     date: '2026-12-05',
     changes: [

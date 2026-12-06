@@ -12,6 +12,9 @@ const KEY = 'mm-synced-playlists';
 const OLD = 'mm-playlist-order';
 /** How often an open records page asks Spotify whether a synced playlist changed. */
 const EVERY = 45_000;
+/** When every synced playlist was last read in full, from any page. */
+const DAILY_KEY = 'mm-playlist-full-sync';
+const DAY = 24 * 60 * 60_000;
 
 export interface Synced { id: string; name: string; cover?: string; snapshot?: string; pending?: boolean }
 type Item = Music & { added?: string };
@@ -144,6 +147,7 @@ async function run(force: boolean) {
       setMeta({ ...meta$.get(), [l.id]: { id: l.id, name: info.name, cover: info.cover, snapshot: info.snapshot, ...(pending && { pending }) } });
     }
     status$.set({ busy: false, error: null, at: Date.now() });
+    if (force) try { localStorage.setItem(DAILY_KEY, String(Date.now())); } catch {}
   } catch (e) {
     status$.set({ ...status$.get(), busy: false, error: (e as Error).message, code: (e as { status?: number }).status });
   }
@@ -188,4 +192,27 @@ export function usePlaylistSync(active: boolean) {
     };
   }, [active]);
   return status$.use();
+}
+
+/**
+ * Wherever the app is open (and loaded): reads every synced playlist in full once a day, so your records keep up with
+ * Spotify without the music page being opened. Checked at start, hourly, and when you come back to the tab.
+ */
+export function useDailyPlaylistSync(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const tick = () => {
+      if (document.visibilityState !== 'visible' || running || status$.get().code === 401) return;
+      let last = 0;
+      try { last = Number(localStorage.getItem(DAILY_KEY)) || 0; } catch {}
+      if (Date.now() - last >= DAY && syncedPlaylists(getSongs()).length) void syncPlaylists(true);
+    };
+    tick();
+    const timer = setInterval(tick, 60 * 60_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [active]);
 }

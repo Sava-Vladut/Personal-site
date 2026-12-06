@@ -8,7 +8,8 @@ import { Toasts } from './components/Toasts';
 import { ConfirmLayer } from './components/Confirm';
 import { Icon, type UiName } from './components/icons';
 import { prepareView, viewFor } from './lib/views';
-import { toast } from './lib/store';
+import { toast, useReady } from './lib/store';
+import { useDailyPlaylistSync } from './lib/playlistSync';
 import { t } from './lib/i18n';
 import { useWheel } from './lib/wheelLayout';
 import type { WheelNode } from './data/wheel';
@@ -22,6 +23,7 @@ const SECTION: Partial<Record<RouteName, RouteName>> = { note: 'journal', mind: 
 export function App() {
   const route = useRoute(prepareView, () => toast(t('Couldn’t open this page. Try again.')));
   const View = viewFor(route.name);
+  useDailyPlaylistSync(useReady());
   const key = route.name === 'note' || route.name === 'person'
     ? route.id === 'new' ? `new-${route.visit}` : route.id
     : route.name === 'book' || route.name === 'song' || route.name === 'repo' ? route.id

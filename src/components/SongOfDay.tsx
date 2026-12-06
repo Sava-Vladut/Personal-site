@@ -7,7 +7,9 @@ import { hashOf, useColor } from '../lib/colors';
 import { haptic } from '../lib/haptics';
 import { usePaged } from '../lib/inView';
 import { navigate, navigateAfterSheet } from '../lib/router';
-import { getSongs, pickSongOfDay, songOfDay, toast, type Song } from '../lib/store';
+import { blankSong, findSong, getSongs, pickSongOfDay, saveSong, songOfDay, toast, type Music, type Song } from '../lib/store';
+import { nowPlaying } from '../lib/spotify';
+import { syncPlaylists } from '../lib/playlistSync';
 import { CountUp } from './charts';
 import { Icon } from './icons';
 import { MusicEmbed, MusicThing, musicSub } from './music';
@@ -191,6 +193,26 @@ export function DayPicker({ songs, picker }: { songs: Song[]; picker: DayPick })
       .sort((a, b) => +(b.music.kind === 'track') - +(a.music.kind === 'track') || b.days.length - a.days.length);
   }, [songs, q]);
   const paged = usePaged(shown.length, PICKS_PAGE, `${day}|${q}`);
+  // what's on in Spotify right now, offered first; and a check that songs just added to a synced playlist are in
+  const [live, setLive] = useState<{ m: Music; playing: boolean } | null>(null);
+  useEffect(() => {
+    setLive(null);
+    if (!day) return;
+    let active = true;
+    nowPlaying().then((now) => { if (active && now.current?.kind === 'track') setLive({ m: now.current, playing: !!now.playing }); }, () => {});
+    void syncPlaylists();
+    return () => { active = false; };
+  }, [day]);
+  const liveSong = live && findSong(songs, live.m);
+  const pickLive = async () => {
+    if (!live || !day || busy) return;
+    setQ('');
+    try {
+      await pick(findSong(getSongs(), live.m) ?? await saveSong(blankSong(live.m)), day);
+    } catch {
+      toast(t('Couldn’t save this music. Try again.'));
+    }
+  };
   const close = () => {
     setQ('');
     closePicker();
@@ -209,6 +231,19 @@ export function DayPicker({ songs, picker }: { songs: Song[]; picker: DayPick })
         <Icon name="search" size={18} />
         <input type="search" placeholder={t('Search your music')} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={t('Search your music')} />
       </label>
+      {live && !q.trim() && (
+        <div class="sotd-live fade-arrive-soft">
+          <span class="section-label"><span class={`eq${live.playing ? ' is-on' : ''}`} aria-hidden="true"><i /><i /><i /><i /></span>{live.playing ? t('Playing now') : t('Paused')}</span>
+          <button class="track" aria-pressed={!!liveSong && liveSong === current} disabled={busy} onClick={pickLive}>
+            <span class="track-thing"><MusicThing m={live.m} size={38} /></span>
+            <span class="track-main">
+              <span class="track-title">{live.m.title}</span>
+              <span class="track-sub">{musicSub(live.m)}</span>
+            </span>
+            {!!liveSong?.days.length && <span class="sotd-pick-count">×{liveSong.days.length}</span>}
+          </button>
+        </div>
+      )}
       <div class="tracks sotd-picks fade-rows-soft">
         {shown.slice(0, paged.n).map((s) => (
           <button key={s.id} class="track" aria-pressed={s === current} disabled={busy} onClick={() => day && (setQ(''), void pick(s, day))}>
