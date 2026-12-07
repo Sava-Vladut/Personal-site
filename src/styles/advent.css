@@ -1,5 +1,5 @@
-/* The Christmas push-up advent calendar (views/Advent.tsx): a red card with falling snow on top, then the 24 doors.
-   The page's accent is Christmas red; done doors turn green. */
+/* The Christmas advent calendar (views/Advent.tsx): a red card with falling snow on top, then the 24 doors (a week of
+   push-ups, then power workouts). The page's accent is Christmas red; done doors turn green. */
 
 .av-page { --av-red: color-mix(in oklab, var(--emo-anger) 82%, #000); --av-green: var(--emo-calm-safety); }
 
@@ -56,7 +56,11 @@
 }
 .av-gift { position: absolute; top: 8px; right: 8px; color: var(--av-red); }
 .av-reps { font: var(--w-bold) var(--text-xl)/1 var(--sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.av-unit { font-size: var(--text-xs); font-weight: var(--w-medium); color: var(--ink-3); line-height: 1; }
+.av-unit { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-xs); font-weight: var(--w-medium); color: var(--ink-3); line-height: 1; }
+.av-unit svg { flex: none; }
+/* a power door part-way there: how much of its ⚡ that day's workouts have earned */
+.av-got { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 4px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--ink) 12%, transparent); overflow: hidden; }
+.av-got > span { display: block; height: 100%; border-radius: inherit; background: var(--av-green); }
 
 /* done: green, the number crossed out like on the list */
 .av-door.is-done { background: color-mix(in oklab, var(--av-green) 14%, var(--surface)); border-color: color-mix(in oklab, var(--av-green) 35%, var(--line)); }
@@ -75,6 +79,19 @@
 .av-sheet { display: grid; justify-items: center; gap: 10px; padding: 8px 0 4px; text-align: center; }
 .av-sheet p { margin: 0; }
 .av-sheet-n { font: var(--w-bold) var(--text-2xl)/1.1 var(--sans); letter-spacing: -0.02em; }
+
+/* the plans a power door can start from: the ones that are enough get a green tick */
+.av-plans { display: grid; gap: 6px; width: 100%; }
+.av-plan {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px;
+  border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer;
+  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease);
+}
+.av-plan:active { transform: scale(0.98); }
+@media (hover: hover) { .av-plan:hover { background: color-mix(in oklab, var(--ink) 6%, var(--surface-2)); } }
+.av-plan-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--w-medium); }
+.av-plan > svg { color: var(--ink-3); }
+.av-plan.is-enough > svg { color: var(--av-green); }
 
 @media (prefers-reduced-motion: reduce) {
   .av-snow, .av-snow::after { animation: none; }

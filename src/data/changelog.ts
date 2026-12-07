@@ -11,6 +11,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.223.0',
+    date: '2026-12-07',
+    changes: [
+      'Push-up Advent is now Workout Advent: the first week stays push-ups, and from 8 December each door is a power workout.',
+      'The power doors climb every day, from 70% of your usual workout to 150% on Christmas Eve, worked out from your workouts in the four weeks before.',
+      'A power door closes once the workouts you finish that day add up to its ⚡; a thin bar shows how far today’s has got.',
+      'Open today’s door to start one of your plans (the ones strong enough are ticked) or an empty workout with the door’s ⚡ as its target.',
+    ],
+  },
+  {
     version: '1.222.0',
     date: '2026-12-06',
     changes: [

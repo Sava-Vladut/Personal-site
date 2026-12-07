@@ -1,19 +1,22 @@
-// The Christmas push-up advent calendar, in the Workout group: 24 doors from 1 to 24 December, each with the push-ups to
-// do that day. A door closes itself once that day's push-ups (from the camera, a workout, or ticked here) reach its number;
-// ticking one keeps the push-ups as a short workout, like the counter does, so they show in Insights too.
+// The Christmas advent calendar, in the Workout group: 24 doors from 1 to 24 December. The first week's doors are
+// push-ups: one closes itself once that day's push-ups (from the camera, a workout, or ticked here) reach its number, and
+// ticking one keeps the push-ups as a short workout, like the counter does. From 8 December each door is a power workout
+// instead, closed by the ⚡ of that day's finished workouts, and they get harder every day (lib/advent.ts).
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { parseKey, todayKey } from '../lib/dates';
-import { dayOf } from '../lib/fitness';
-import { ADVENT_TOTAL, adventDoors, adventYear, type Door } from '../lib/advent';
-import { pushupReps } from '../lib/pushups';
+import { dayOf, fmtPower, planPower, workoutPower } from '../lib/fitness';
+import { adventDoors, adventYear, usualPower, type Door } from '../lib/advent';
+import { countsPushups, pushupReps } from '../lib/pushups';
 import { onComputer } from '../lib/desktop';
-import { deleteWorkout, toast, useReady, useWorkouts } from '../lib/store';
+import { navigate } from '../lib/router';
+import { deleteWorkout, toast, useReady, useRoutines, useWorkouts } from '../lib/store';
 import { count, t } from '../lib/i18n';
 import { Icon } from '../components/icons';
 import { PageHead } from '../components/PageHead';
 import { Sheet } from '../components/Sheet';
+import { Power } from '../components/fitness';
 import { PushupCounter, unlockSound } from '../components/workout/PushupCounter';
-import { savePushups, useBodyWeight } from '../components/workout/shared';
+import { planName, savePushups, startWorkout, useBodyWeight } from '../components/workout/shared';
 import '../styles/workout.css';
 import '../styles/advent.css';
 
@@ -27,32 +30,51 @@ export function Advent(_: { id: string; query: URLSearchParams }) {
   }, []);
   const ready = useReady();
   const workouts = useWorkouts();
+  const plans = useRoutines();
   const bw = useBodyWeight();
   const today = todayKey();
   const [openN, setOpenN] = useState<number | null>(null);
   const [counting, setCounting] = useState(false);
 
   const doors = useMemo(() => {
-    const repsOn = new Map<string, number>();
+    const repsOn = new Map<string, number>(), powerOn = new Map<string, number>();
+    const list = [];
     for (const w of workouts) {
       if (w.end === null) continue;
+      const day = dayOf(w.start), power = workoutPower(w);
       const n = pushupReps(w).reduce((a, b) => a + b, 0);
-      if (n) repsOn.set(dayOf(w.start), (repsOn.get(dayOf(w.start)) ?? 0) + n);
+      if (n) repsOn.set(day, (repsOn.get(day) ?? 0) + n);
+      if (power) powerOn.set(day, (powerOn.get(day) ?? 0) + power);
+      list.push({ day, power, pushupsOnly: w.items.every((it) => countsPushups(it.move)) });
     }
-    return adventDoors(repsOn, today);
+    return adventDoors(repsOn, powerOn, usualPower(list, adventYear(today)), today);
   }, [workouts, today]);
   const done = doors.filter((d) => d.state === 'done').length;
-  const reps = doors.reduce((n, d) => n + Math.min(d.reps, d.target), 0);
+  // each door counts as far as it's got, so the bar moves with every set
+  const progress = doors.reduce((a, d) => a + Math.min(1, d.got / d.target), 0) / doors.length;
+  const reps = doors.filter((d) => d.kind === 'pushups').reduce((n, d) => n + Math.min(d.got, d.target), 0);
+  const repsAll = doors.filter((d) => d.kind === 'pushups').reduce((n, d) => n + d.target, 0);
+  const power = doors.filter((d) => d.kind === 'power').reduce((n, d) => n + Math.min(d.got, d.target), 0);
+  const powerAll = doors.filter((d) => d.kind === 'power').reduce((n, d) => n + d.target, 0);
   const now = doors.find((d) => d.day === today);
   const open = doors.find((d) => d.n === openN);
-  const left = open ? Math.max(0, open.target - open.reps) : 0;
+  const left = open ? Math.max(0, open.target - open.got) : 0;
+  const going = workouts.find((w) => w.end === null);
+  // the plans to start a power door from: the smallest that's enough first, then the strongest of the rest
+  const picks = useMemo(() => {
+    const ps = plans.filter((r) => r.items.length).map((r) => ({ r, p: planPower(r, bw) }));
+    const enough = ps.filter((x) => x.p >= left).sort((a, b) => a.p - b.p);
+    const short = ps.filter((x) => x.p < left).sort((a, b) => b.p - a.p);
+    return [...enough, ...short].slice(0, 4);
+  }, [plans, bw, left]);
 
+  const unit = (d: Door) => (d.kind === 'pushups' ? count(d.target, 'push-up', 'push-ups') : `${fmtPower(d.target)} ⚡`);
   const fail = () => toast(t('Couldn’t save the push-ups. Try again.'));
   /** The push-ups a door still needs, kept on its day (now for today's; midday for one you're catching up). */
   const tick = async (d: Door) => {
     const at = d.day === today ? Date.now() : parseKey(d.day).getTime() + 12 * 36e5;
     try {
-      const w = await savePushups([d.target - d.reps], at, at, bw);
+      const w = await savePushups([d.target - d.got], at, at, bw);
       setOpenN(null);
       toast(t('Door {n} done!', { n: d.n }), { label: t('Undo'), run: () => deleteWorkout(w.id) });
     } catch {
@@ -68,13 +90,22 @@ export function Advent(_: { id: string; query: URLSearchParams }) {
     }
     setCounting(false);
     setOpenN(null);
-    toast(now && now.reps < now.target && now.reps + n >= now.target ? t('Door {n} done!', { n: now.n }) : t('{count} saved', { count: count(n, 'push-up', 'push-ups') }));
+    toast(now && now.kind === 'pushups' && now.got < now.target && now.got + n >= now.target ? t('Door {n} done!', { n: now.n }) : t('{count} saved', { count: count(n, 'push-up', 'push-ups') }));
+  };
+  /** Starts today's power workout, from a plan or empty, asking for what the door still needs, and goes to it. */
+  const begin = async (d: Door, plan: (typeof plans)[number] | null) => {
+    const need = Math.ceil(d.target - d.got);
+    const ok = await startWorkout(
+      plan ? { ...plan, target: Math.max(plan.target, need) } : { name: t('Advent: {n} December', { n: d.n }), icon: 'bolt', target: need, items: [] },
+      bw,
+    );
+    if (ok) navigate('workout');
   };
 
-  if (!ready) return <div class="page wo-page av-page"><PageHead title={t('Push-up Advent')} wheel world={WORLD} /></div>;
+  if (!ready) return <div class="page wo-page av-page"><PageHead title={t('Workout Advent')} wheel world={WORLD} /></div>;
   return (
     <div class="page wo-page av-page">
-      <PageHead title={t('Push-up Advent')} wheel world={WORLD} />
+      <PageHead title={t('Workout Advent')} wheel world={WORLD} />
 
       <section class="card av-hero">
         <span class="av-snow" aria-hidden="true" />
@@ -84,10 +115,14 @@ export function Advent(_: { id: string; query: URLSearchParams }) {
           <span class="av-big-n">{done}</span>
           <span class="av-big-of">{t('of 24 doors done')}</span>
         </div>
-        <div class="av-bar" role="progressbar" aria-valuemin={0} aria-valuemax={ADVENT_TOTAL} aria-valuenow={reps}>
-          <span style={{ width: `${(reps / ADVENT_TOTAL) * 100}%` }} />
+        <div class="av-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+          <span style={{ width: `${progress * 100}%` }} />
         </div>
-        <span class="av-sub">{t('{done} of {total} push-ups', { done: reps.toLocaleString(), total: ADVENT_TOTAL.toLocaleString() })}</span>
+        <span class="av-sub">
+          {t('{done} of {total} push-ups', { done: reps.toLocaleString(), total: repsAll.toLocaleString() })}
+          {' · '}
+          {t('{done} of {total} ⚡', { done: fmtPower(power), total: fmtPower(powerAll) })}
+        </span>
         {done === 24 ? (
           <p class="av-line"><Icon name="gift" size={18} />{t('All 24 doors done. Merry Christmas!')}</p>
         ) : !now ? (
@@ -96,8 +131,8 @@ export function Advent(_: { id: string; query: URLSearchParams }) {
           <p class="av-line"><Icon name="circle-check" size={18} />{t('Today’s door is done. See you tomorrow!')}</p>
         ) : (
           <button class="btn av-go wo-wide" onClick={() => setOpenN(now.n)}>
-            <Icon name="christmas-tree" size={18} />
-            {t('Today: {count}', { count: count(now.target, 'push-up', 'push-ups') })}
+            <Icon name={now.kind === 'power' ? 'bolt' : 'christmas-tree'} size={18} />
+            {now.kind === 'power' ? t('Today: a {p} ⚡ workout', { p: fmtPower(now.target) }) : t('Today: {count}', { count: unit(now) })}
           </button>
         )}
       </section>
@@ -106,29 +141,32 @@ export function Advent(_: { id: string; query: URLSearchParams }) {
         {doors.map((d) => (
           <button
             key={d.n}
-            class={`av-door is-${d.state}`}
+            class={`av-door is-${d.state} is-${d.kind}`}
             disabled={d.state === 'ahead'}
             onClick={() => setOpenN(d.n)}
-            aria-label={`${t('{n} December', { n: d.n })}: ${count(d.target, 'push-up', 'push-ups')}`}
+            aria-label={`${t('{n} December', { n: d.n })}: ${unit(d)}`}
           >
             <span class="av-day">{d.state === 'done' ? <Icon name="check" size={14} stroke={2.5} /> : d.n}</span>
             {d.n === 24 && d.state !== 'done' && <Icon name="gift" size={16} class="av-gift" />}
-            <span class="av-reps">{d.target}</span>
-            <span class="av-unit">{t('reps')}</span>
+            <span class="av-reps">{fmtPower(d.target)}</span>
+            <span class="av-unit">{d.kind === 'pushups' ? t('reps') : <><Icon name="bolt" size={11} />{t('power')}</>}</span>
+            {d.kind === 'power' && d.state !== 'done' && d.got > 0 && (
+              <span class="av-got" aria-hidden="true"><span style={{ width: `${Math.min(1, d.got / d.target) * 100}%` }} /></span>
+            )}
           </button>
         ))}
       </div>
 
       <Sheet open={!!open} onClose={() => setOpenN(null)} title={open && t('{n} December', { n: open.n })}>
-        {open && (
+        {open && open.kind === 'pushups' && (
           <div class="av-sheet">
-            <span class="wo-tile big"><Icon name={open.state === 'done' ? 'circle-check' : open.n === 24 ? 'gift' : 'christmas-tree'} size={26} /></span>
-            <p class="av-sheet-n">{count(open.target, 'push-up', 'push-ups')}</p>
+            <span class="wo-tile big"><Icon name={open.state === 'done' ? 'circle-check' : 'christmas-tree'} size={26} /></span>
+            <p class="av-sheet-n">{unit(open)}</p>
             {open.state === 'done' ? (
-              <p class="muted">{t('Done: you did {count} that day.', { count: count(open.reps, 'push-up', 'push-ups') })}</p>
+              <p class="muted">{t('Done: you did {count} that day.', { count: count(open.got, 'push-up', 'push-ups') })}</p>
             ) : (
               <>
-                {open.reps > 0 && <p class="muted">{t('{done} done, {left} to go', { done: open.reps, left })}</p>}
+                {open.got > 0 && <p class="muted">{t('{done} done, {left} to go', { done: open.got, left })}</p>}
                 {open.state === 'missed' && <p class="muted">{t('Missed this one? Do them now and tick it off to catch up.')}</p>}
                 {open.state === 'today' && !onComputer() && (
                   <button class="btn btn-primary wo-wide" onClick={() => (unlockSound(), setCounting(true))}>
@@ -140,6 +178,49 @@ export function Advent(_: { id: string; query: URLSearchParams }) {
                   <Icon name="check" size={18} />
                   {t('I did them')}
                 </button>
+              </>
+            )}
+          </div>
+        )}
+        {open && open.kind === 'power' && (
+          <div class="av-sheet">
+            <span class="wo-tile big"><Icon name={open.state === 'done' ? 'circle-check' : open.n === 24 ? 'gift' : 'bolt'} size={26} /></span>
+            <p class="av-sheet-n">{t('A {p} ⚡ workout', { p: fmtPower(open.target) })}</p>
+            {open.state === 'done' ? (
+              <p class="muted">{t('Done: you earned {p} ⚡ that day.', { p: fmtPower(open.got) })}</p>
+            ) : open.state === 'missed' ? (
+              <p class="muted">{open.got > 0
+                ? t('This day went by with {p} ⚡ of it.', { p: fmtPower(open.got) })
+                : t('This day went by without a workout.')}</p>
+            ) : (
+              <>
+                <p class="muted">{open.got > 0
+                  ? t('{done} ⚡ done today, {left} ⚡ to go.', { done: fmtPower(open.got), left: fmtPower(left) })
+                  : t('Earn it in one workout or a few: everything you finish today counts.')}</p>
+                {going ? (
+                  <button class="btn btn-primary wo-wide" onClick={() => navigate('workout')}>
+                    <Icon name="barbell" size={18} />
+                    {t('Back to your workout')}
+                  </button>
+                ) : (
+                  <>
+                    {picks.length > 0 && (
+                      <div class="av-plans">
+                        {picks.map(({ r, p }) => (
+                          <button key={r.id} class={`av-plan${p >= left ? ' is-enough' : ''}`} onClick={() => begin(open, r)}>
+                            <span class="av-plan-name">{planName(r)}</span>
+                            <Power value={p} />
+                            <Icon name={p >= left ? 'circle-check' : 'player-play'} size={18} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <button class={`btn wo-wide ${picks.length ? '' : 'btn-primary'}`} onClick={() => begin(open, null)}>
+                      <Icon name="plus" size={18} />
+                      {t('Start an empty workout')}
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>

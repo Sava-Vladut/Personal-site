@@ -63,6 +63,7 @@ async function bundle() {
         if (id === '\0smoke:entry') return `
           export { Workout } from '${root}src/views/Workout.tsx';
           export { Training } from '${root}src/views/Training.tsx';
+          export { Advent } from '${root}src/views/Advent.tsx';
           export * as power from '${root}src/components/power.tsx';
           export * as store from '${root}src/lib/store.ts';
           export { planMinutes, minutesOf } from '${root}src/components/workout/shared.tsx';
@@ -113,7 +114,7 @@ after(() => windows.forEach((w) => w.close()));
 
 const WIDTH = /\((min|max)-width:\s*([\d.]+)px\)/g;
 
-async function open(scenario = 'home', { width = 375, reduced = false, tweak } = {}) {
+async function open(scenario = 'home', { width = 375, reduced = false, tweak, at } = {}) {
   const src = await bundle();
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: 'https://savavlad.com/#/workout', pretendToBeVisual: true, runScripts: 'outside-only' });
   const { window } = dom;
@@ -152,19 +153,22 @@ async function open(scenario = 'home', { width = 375, reduced = false, tweak } =
   window.Element.prototype.getBoundingClientRect = function () { return { x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 50, width: 100, height: 40, toJSON() {} }; };
   Object.defineProperty(window.navigator, 'vibrate', { value: () => true, configurable: true });
   window.HTMLElement.prototype.focus = function () { window.document.__focus = this; Object.defineProperty(window.document, 'activeElement', { value: this, configurable: true }); };
+  // a page on another day: the clock stopped at `at`
+  if (at) { const D = window.Date; window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } }; }
   window.__KV = new Map();
   const data = fixtures({ live: /^(live|finish|info)/.test(scenario) && scenario !== 'live-empty', empty: /empty/.test(scenario) && scenario !== 'live-empty' });
   tweak?.(data);
   if (scenario === 'live-empty') data.workouts.unshift({ id: 'wlive', plan: null, name: 'Morning workout', icon: 'barbell', target: 0, bw: 75, start: now - 60e3, end: null, items: [], feel: 0, note: '', created: now, updated: now });
   for (const [k, v] of Object.entries(data)) window.__KV.set(k, v);
   window.eval(src);
-  const { Workout, Training, h, render, act, store } = window.SM;
+  const { Workout, Training, Advent, h, render, act, store } = window.SM;
   await store.init();
   const host = window.document.getElementById('app');
   const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
   const draw = (vnode) => act(() => render(vnode, host));
   const [page, tab] = scenario.split(':');
   if (page.startsWith('training')) draw(h(Training, { id: 'training', query: new URLSearchParams(tab ? 'tab=' + tab : page === 'training-exercise' ? 'tab=exercises' : page === 'training-workout' ? 'tab=history' : '') }));
+  else if (page === 'advent') draw(h(Advent, { id: 'advent', query: new URLSearchParams() }));
   else draw(h(Workout, { id: 'workout', query: new URLSearchParams(scenario === 'plan' ? 'plan=planpush' : '') }));
   // the exercise database arrives by dynamic import
   for (let i = 0; i < 20; i++) { await wait(30); if (window.document.querySelector('.wo-thumb img, .tr-sheet, .tab-panel, .wo-plan-card, .wo-item, .wo-live-empty')) break; }
@@ -190,7 +194,7 @@ function badText(document) {
 /* ---------- the tests ---------- */
 
 const SCREENS = ['home', 'home-empty', 'plan', 'live', 'live-empty', 'finish', 'info', 'training:overview', 'training:muscles',
-  'training:exercises', 'training:history', 'training:bests', 'training-exercise', 'training-workout'];
+  'training:exercises', 'training:history', 'training:bests', 'training-exercise', 'training-workout', 'advent'];
 
 test('every screen draws at a phone’s width and a computer’s, with nothing broken in its text', async () => {
   for (const scenario of SCREENS) for (const width of [375, 1300]) {
@@ -198,6 +202,28 @@ test('every screen draws at a phone’s width and a computer’s, with nothing b
     assert.deepEqual(p.errors, [], `${scenario} at ${width}`);
     assert.deepEqual(badText(p.document), [], `${scenario} at ${width}`);
   }
+});
+
+test('the advent calendar: a week of push-up doors, then power doors that climb', async () => {
+  const p = await open('advent');
+  const doors = p.$$('.av-door');
+  assert.equal(doors.length, 24);
+  assert.equal(p.$$('.av-door.is-pushups').length, 7);
+  const power = p.$$('.av-door.is-power .av-reps').map((el) => Number(el.textContent.replace(/\D/g, '')));
+  assert.equal(power.length, 17);
+  for (let i = 1; i < power.length; i++) assert.ok(power[i] > power[i - 1]);
+  // an open door shows its sheet without anything broken in it
+  const door = doors.find((d) => !d.disabled);
+  if (door) { await p.click(door); assert.ok(p.$('.av-sheet')); assert.deepEqual(badText(p.document), []); }
+  assert.deepEqual(p.errors, []);
+  // on a power day, today's door offers your plans, the ones strong enough ticked, and an empty workout
+  const q = await open('advent', { at: new Date(2026, 11, 9, 10).getTime() });
+  await q.click('.av-go');
+  assert.match(q.$('.av-sheet-n').textContent, /⚡ workout/);
+  assert.equal(q.$$('.av-plan').length, 2);
+  assert.ok(q.$$('.av-sheet .btn').some((b) => /empty workout/.test(b.textContent)));
+  assert.deepEqual(badText(q.document), []);
+  assert.deepEqual(q.errors, []);
 });
 
 test('the gauge fills to the target, laps past it and turns its head to match', async () => {
