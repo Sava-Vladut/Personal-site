@@ -1,4 +1,7 @@
+import { useMemo } from 'preact/hooks';
 import type { WheelNode } from '../data/wheel';
+import { useEntries } from '../lib/store';
+import { recapOf, recapYear } from '../lib/recap';
 import { t } from '../lib/i18n';
 import { formatDate } from '../lib/dates';
 import { Icon } from './icons';
@@ -21,10 +24,18 @@ const ADD: WheelNode[] = [
  */
 export function AddMenu({ label }: { label?: string }) {
   const today = formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
+  // the year's recap: written once, so once it's there this opens it rather than starting another
+  const year = recapYear();
+  const recap = recapOf(useEntries(), year)?.id;
+  const tree = useMemo<WheelNode[]>(() => [
+    ...ADD.slice(0, 1),
+    { id: 'recap', name: t('{year} Recap', { year }), sub: recap ? t('Back to every thread of the year') : t('Every thread of the year, in one place'), icon: 'sparkles', hue: 'joy', to: recap ? 'note/' + recap : `note/new?recap=${year}` },
+    ...ADD.slice(1),
+  ], [year, recap]);
   return (
     <NavWheel
       world="hope-interest"
-      tree={ADD}
+      tree={tree}
       look={{
         label: t('Add'),
         kicker: today,

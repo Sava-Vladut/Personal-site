@@ -11,6 +11,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.224.0',
+    date: '2026-12-09',
+    changes: [
+      'New → 2026 Recap: one big note for the whole year, started for you with its months, the moments you highlighted, the people in it and how it felt, each linked back to the notes.',
+      'The recap stands above everything in the journal, larger than any note and showing nearly all of what it says.',
+      'It sits in a sky of its own: drifting clouds, warm light leaking in, dust in the air, film grain and a ring of the year’s colours turning round it.',
+      'A line from one of the year’s moments surfaces on it every few seconds: “On 14 March you wrote…”.',
+      'Every highlighted note’s thread now runs up into the recap, with a knot on it for each one.',
+      'Once it’s written, New opens your recap instead of starting another.',
+    ],
+  },
+  {
     version: '1.223.1',
     date: '2026-12-09',
     changes: [

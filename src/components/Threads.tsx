@@ -2,8 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hook
 import type { RefObject } from 'preact';
 import { onCovered, pageCovered } from '../lib/covered';
 
-/** At most this many threads, so a journal full of highlights stays calm. */
-const MAX = 6;
+/** At most this many threads, so a journal full of highlights stays calm; a year's recap gathers more of them. */
+const MAX = 6, MAX_RECAP = 14;
 /** Threads keep this far apart where the margin has room, so their waves never touch; a narrow margin draws them closer. */
 const GAP = 10;
 /** The short bend that carries a thread from the margin into its note's edge. */
@@ -15,7 +15,8 @@ const WAVE_FOR_MS = 24000;
 /** A thread is at full strength within NEAR px of its note, fading to MIN (of that) by FAR px away. */
 const NEAR = 140, FAR = 1000, MIN = 0.3;
 
-type Line = { x: number; left: number; y: number; top: number; into: boolean; open: boolean; amp: number; h1: string; h2: string };
+/** `head`: where the recap's left edge is, when the thread runs up into a year's recap (Recap.tsx) instead of the top. */
+type Line = { x: number; left: number; y: number; top: number; into: boolean; open: boolean; amp: number; h1: string; h2: string; head: number | null };
 /** A highlighted note's colours (views/Journal.tsx highlightOf). */
 export type Hue = { '--h1': string; '--h2': string };
 
@@ -53,10 +54,12 @@ export function Threads({ page, changes, waiting }: { page: RefObject<HTMLElemen
       const radius = parseFloat(getComputedStyle(el.querySelector('.journal-top') ?? el).borderBottomLeftRadius) || 0;
       const cards = [...el.querySelectorAll<HTMLElement>('.note.highlighted, .note-row.highlighted')];
       const end = el.querySelector('.feed-more');
+      // a year's recap at the top of the feed: the threads of the notes under it run up into it rather than off the top
+      const recap = el.querySelector<HTMLElement>('.recap-card')?.getBoundingClientRect();
       const anchors = [
         ...cards.map((card) => ({ at: spotOf(card), hue: { '--h1': card.style.getPropertyValue('--h1'), '--h2': card.style.getPropertyValue('--h2') }, open: false })),
         ...(end ? later.current.map((hue) => ({ at: end.getBoundingClientRect(), hue, open: true })) : []),
-      ].slice(0, MAX);
+      ].slice(0, recap ? MAX_RECAP : MAX);
       const n = anchors.length;
       const next = anchors.flatMap(({ at: r, hue, open }, i): Line[] => {
         if (!r.width) return [];
@@ -66,13 +69,18 @@ export function Threads({ page, changes, waiting }: { page: RefObject<HTMLElemen
         const gap = n > 1 ? Math.min(GAP, Math.max(0, inner - (4 - p.left)) / (n - 1)) : GAP;
         const x = inner - i * gap;
         const amp = Math.min(3, Math.max(0.5, gap / 2 - 0.8));
+        const h1 = hue['--h1'] || 'var(--emo-hope-interest)';
+        const y = r.top - p.top + (open ? 0 : Math.min(26, r.height / 2));
+        // into the recap's side, each thread a little lower than the one nearer the notes, as if tied there
+        if (recap?.width && recap.bottom <= r.top) {
+          const top = recap.top - p.top + Math.min(recap.height - 40, 90 + i * 14);
+          if (y - top >= 60) return [{ x, left, y, top, into: true, open, amp, h1, h2: hue['--h2'] || h1, head: recap.left - p.left }];
+        }
         // under the panel's rounded corner, so the thread seems to go into it
         const into = !!panel && panel.left - p.left <= x && panel.bottom <= r.top;
         const top = into ? panel!.bottom - p.top - radius - 4 : 0;
-        const y = r.top - p.top + (open ? 0 : Math.min(26, r.height / 2));
         if (y - top < 60) return [];
-        const h1 = hue['--h1'] || 'var(--emo-hope-interest)';
-        return [{ x, left, y, top, into, open, amp, h1, h2: hue['--h2'] || h1 }];
+        return [{ x, left, y, top, into, open, amp, h1, h2: hue['--h2'] || h1, head: null }];
       });
       const key = JSON.stringify(next);
       if (key !== last) setLines(next);
@@ -99,7 +107,7 @@ export function Threads({ page, changes, waiting }: { page: RefObject<HTMLElemen
     const paths = [...(svg.current?.querySelectorAll<SVGPathElement>('.thread-line') ?? [])];
     if (!el || !paths.length) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const pointed = () => !!el.querySelector(':is(.note, .note-row).highlighted:is(:hover, :focus-visible)');
+    const pointed = () => !!el.querySelector(':is(.note, .note-row).highlighted:is(:hover, :focus-visible), .recap-card:is(:hover, :focus-visible)');
     const waving = () => !reduced.matches && !document.hidden && !pageCovered() && (clock.current < WAVE_FOR_MS || pointed());
     let raf = 0, last = 0;
     const frame = (stamp: number) => {
@@ -165,9 +173,10 @@ function stopsOf(l: Line, fadeTop: number): [number, string, number][] {
   for (let j = 0; j <= 6; j++) {
     const d = NEAR + (j * (FAR - NEAR)) / 6;
     if (d < len) at.add(1 - d / len);
+    if (l.head !== null && d / 1.6 < len) at.add(d / 1.6 / len);
   }
   return [...at].sort((a, b) => a - b).map((o) => {
-    const d = (1 - o) * len;
+    const d = l.head !== null ? Math.min((1 - o) * len, o * len * 1.6) : (1 - o) * len;
     const k = Math.min(1, Math.max(0, (d - NEAR) / (FAR - NEAR)));
     let alpha = 1 - (1 - MIN) * k * k * (3 - 2 * k);
     if (!l.into && o < fadeTop) alpha *= o / fadeTop;
@@ -186,9 +195,10 @@ function pathOf(l: Line, i: number, s: number) {
   const end = l.open ? l.y : l.y - BEND;
   const rise = (s / (6 + i * 0.7)) * WAVE;
   const sway = l.amp && Math.sin((s / (9 + i * 1.3)) * Math.PI - i * 2.1) * (l.amp / 2);
-  let d = '';
-  for (let y = l.top; ; y = Math.min(end, y + 8)) {
-    const u = l.open ? 1 : Math.min(1, (end - y) / 48);
+  const start = l.head !== null ? l.top + BEND : l.top;
+  let d = l.head !== null ? `M${(l.head + 4).toFixed(1)} ${l.top.toFixed(1)}C${l.x + 2} ${l.top} ${l.x} ${l.top + BEND * 0.4} ${l.x} ${start}` : '';
+  for (let y = start; ; y = Math.min(end, y + 8)) {
+    const u = Math.min(l.open ? 1 : Math.min(1, (end - y) / 48), l.head !== null ? Math.min(1, (y - start) / 48) : 1);
     const dx = (Math.sin(((y + rise) / WAVE) * 2 * Math.PI) * l.amp + sway) * u * u * (3 - 2 * u);
     d += `${d ? 'L' : 'M'}${(l.x + dx).toFixed(1)} ${y.toFixed(1)}`;
     if (y >= end) break;

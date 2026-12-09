@@ -31,6 +31,7 @@ import { DayPicker, SongOfDay, useDayPick, type DayPick } from '../components/So
 import { PageHead } from '../components/PageHead';
 import { WidgetEditor } from '../components/WidgetEditor';
 import { Unfold } from '../components/Unfold';
+import { RecapCard } from '../components/Recap';
 import { Icon, NoteIcon, Sprite } from '../components/icons';
 import '../styles/notes.css';
 import '../styles/widgets.css';
@@ -87,11 +88,13 @@ export function Journal() {
     });
   }, [entries, people, q, day]);
 
-  const pinned = useMemo(() => shown.filter((e) => e.pinned), [shown]);
+  // a year's recap stands above everything, the newest year first; every highlighted note's thread runs into it
+  const recaps = useMemo(() => shown.filter((e) => e.recap).sort((a, b) => b.recap! - a.recap!), [shown]);
+  const pinned = useMemo(() => shown.filter((e) => e.pinned && !e.recap), [shown]);
   const groups = useMemo(() => {
     const out: [string, Entry[]][] = [];
     for (const e of shown) {
-      if (e.pinned) continue;
+      if (e.pinned || e.recap) continue;
       const last = out[out.length - 1];
       if (last && last[0] === e.date) last[1].push(e);
       else out.push([e.date, [e]]);
@@ -144,7 +147,7 @@ export function Journal() {
   }, []);
 
   // what moves the highlighted notes' threads: which are shown, how many days are drawn, how they're laid out
-  const lit = shown.filter((e) => e.highlighted).map((e) => e.id).join() + `|${upTo}|${compact}|${searching}|${calOpen}`;
+  const lit = shown.filter((e) => e.highlighted && !e.recap).map((e) => e.id).join() + `|${recaps.map((e) => e.id + e.updated).join()}|${upTo}|${compact}|${searching}|${calOpen}`;
   // highlighted notes in days the feed hasn't drawn yet: their threads rise from its end
   const waiting = useMemo(() => groups.slice(upTo).flatMap(([, list]) => list.filter((e) => e.highlighted).map(hueOf)), [groups, upTo]);
 
@@ -237,6 +240,12 @@ export function Journal() {
         </div>
       )}
 
+      {recaps.length > 0 && (
+        <section class="day recap-section">
+          <h2 class="day-label"><Icon name="sparkles" size={13} /> {t('Your year')}</h2>
+          {recaps.map((e) => <RecapCard key={e.id} e={e} />)}
+        </section>
+      )}
       {pinned.length > 0 && (
         <Pinned list={pinned} compact={compact} />
       )}

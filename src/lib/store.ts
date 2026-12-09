@@ -78,6 +78,7 @@ export interface Entry {
   cover: Cover | null;
   pinned: boolean;          // kept at the top of the journal
   highlighted: boolean;     // glows on the journal, in a little sky of its own
+  recap?: number;           // a year's recap (lib/recap.ts): the big note at the top that every thread runs into
   share: Share | null;      // set while the note is public: its link and what was published (see share.ts)
   place: Place | null;
   weather: Weather | null;
@@ -673,6 +674,7 @@ function normalize(raw: any): Entry | null {
     cover: coverPic && (coverCrop ? { ...coverPic, crop: coverCrop } : coverPic),
     pinned: raw.kind !== 'checkin' && raw.pinned === true,
     highlighted: raw.kind !== 'checkin' && raw.highlighted === true,
+    ...(raw.kind !== 'checkin' && Number.isInteger(raw.recap) && raw.recap > 1900 && raw.recap < 3000 && { recap: raw.recap as number }),
     share: raw.kind !== 'checkin' ? normalizeShare(raw.share) : null,
     place: normalizePlace(raw.place),
     weather: normalizeWeather(raw.weather),

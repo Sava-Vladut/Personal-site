@@ -29,6 +29,8 @@ import { Sheet } from '../components/Sheet';
 import { LinkSheet } from '../components/LinkSheet';
 import { NoteBody, pastesPictures, type DropTarget, type MediaSlot, type NoteBodyHandle, type Typed } from '../editor/NoteBody';
 import { CoverImg, DetailsSummary, NoteDetails } from '../components/NoteDetails';
+import { RecapBanner } from '../components/Recap';
+import { recapTemplate } from '../lib/recap';
 import { dropLayout, MediaBlock, MediaTools, PictureTextSheet, sideAt, tileAt, type Side } from '../components/NoteMedia';
 import { FindBar } from '../components/FindBar';
 import { NavPane } from '../components/NavPane';
@@ -152,6 +154,11 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
     const pid = query?.get('person');
     const book = findBook(query?.get('book') ?? '');
     const song = getSongs().find((s) => s.id === query?.get('song'));
+    // a year's recap (the + wheel) starts written from the year: its months, moments and people, linked back
+    const year = Number(query?.get('recap'));
+    if (Number.isInteger(year) && year > 1900 && year < 3000) {
+      return { ...blankEntry('note'), recap: year, title: t('{year} Recap', { year }), icon: 'e:sparkles', text: recapTemplate(getEntries(), getPeople(), year) };
+    }
     return {
       ...blankEntry('note'), people: pid && getPeople().some((p) => p.id === pid) ? [pid] : [], text: book ? mentionOf(book, getBooks()) + ' ' : '',
       music: song ? [song.music] : [],
@@ -479,7 +486,12 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
     addEventListener('popstate', syncUrl);
     // Back from logging in to Spotify (it returns to this note): say how it went and reopen the picker.
     const sp = query?.get('spotify');
-    if (query?.get('person') || query?.get('book') || query?.get('song')) history.replaceState(history.state, '', '#/note/new');
+    if (query?.get('person') || query?.get('book') || query?.get('song') || query?.get('recap')) history.replaceState(history.state, '', '#/note/new');
+    // a recap comes already written, so it's kept at once (and the + wheel opens it from then on)
+    if (id === 'new' && latest.current?.recap) {
+      dirty.current = true;
+      void flush();
+    }
     if (sp) {
       history.replaceState(history.state, '', location.hash.split('?')[0]);
       toast(sp === 'connected' ? t('Spotify connected') : sp === 'cancelled' ? t('Spotify login cancelled') : t('Couldn’t connect Spotify — try again'));
@@ -1355,6 +1367,7 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
         <section class={`note-head${draft.cover ? ' has-cover' : ''}`}>
           {draft.cover && <CoverImg cover={draft.cover} class="note-head-cover" />}
           {isCheckin && <div class="eyebrow">{t('Check-in')} · {timeLabel(draft.time)}</div>}
+          {draft.recap && <RecapBanner year={draft.recap} />}
           <div class="editor-top">
             {draft.icon && (
               <button class="icon-pick" onClick={() => setOpen('icon')} aria-label={t('Change icon')}>
