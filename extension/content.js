@@ -123,8 +123,10 @@
     const bar = anchor.closest(BAR);
     const another = (c, item) => c !== item && !c.matches('a.savavlad-stats')
       && (c.matches('button') || c.querySelector('button')) && !(c.matches(FOLLOW) || c.querySelector(FOLLOW));
+    // in the bar, climb all the way to it: unfollowed, Twitch wraps the Follow button in nine single-child divs
+    const limit = bar ? 20 : 8;
     let item = anchor;
-    for (let i = 0; i < 8 && item.parentElement; i++) {
+    for (let i = 0; i < limit && item.parentElement; i++) {
       const row = item.parentElement;
       if (row === bar || [...row.children].some((c) => another(c, item))) return { row, item };
       item = row;

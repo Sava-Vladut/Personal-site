@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.224.1',
+    date: '2026-12-09',
+    changes: [
+      'Chat logs extension 1.2.1: the Stats button now shows beside the purple Follow button on channels you don’t follow, not only beside the heart. Download it again from Settings and reload it in chrome://extensions.',
+    ],
+  },
+  {
     version: '1.224.0',
     date: '2026-12-09',
     changes: [
