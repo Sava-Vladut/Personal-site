@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.223.1',
+    date: '2026-12-09',
+    changes: [
+      'Chat logs and Watch live: the search row and recent lookups sit full width on the left again, as before.',
+    ],
+  },
+  {
     version: '1.223.0',
     date: '2026-12-07',
     changes: [

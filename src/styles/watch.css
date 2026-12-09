@@ -3,7 +3,7 @@
    wider than tall. Everything else is on the video (buttons that fade after a few seconds) and in its menu. Without
    the chat, the video has the whole screen. */
 
-.wt-find { grid-template-columns: minmax(0, 1fr) auto; max-width: 560px; }
+.wt-find { grid-template-columns: minmax(0, 1fr) auto; }
 @media (max-width: 559.98px) {
   .wt-find .btn { grid-column: auto; }
 }
