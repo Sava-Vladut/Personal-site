@@ -174,7 +174,7 @@ function Report({ d, query, onRecord, onRefresh, refreshing }: { d: Lookup; quer
     reads.current = false;
     const el = document.getElementById('cl-log');
     const top = el?.getBoundingClientRect().top ?? 0;
-    if (el && (top < 0 || top > innerHeight * 0.5)) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    if (el && (top < 0 || top > innerHeight * 0.7)) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   });
   const openDay = (k: string) => read({ year: Number(k.slice(0, 4)), month: k.slice(0, 7), day: k });
 
@@ -346,7 +346,7 @@ function Messages({ d, emotes, month, day, year, before, after, onMonth, onDay, 
   const total = asked ? found.data?.messages.length ?? 0 : day ? groups[0]?.[1].length ?? 0 : m.data?.total ?? 0;
 
   return (
-    <section class="card chart-card wide cl-log" id="cl-log">
+    <section class={`card chart-card wide cl-log${lines || error ? '' : ' wait'}`} id="cl-log">
       <header class="chart-head cl-log-head">
         <div>
           <h3 class="chart-title">{asked ? t('“{q}” in {year}', { q: asked, year }) : day ? longDay(day) : month ? monthName(month) : t('Messages')}</h3>

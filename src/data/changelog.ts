@@ -11,6 +11,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.226.1',
+    date: '2026-12-22',
+    changes: [
+      'Chat logs: the calendar fills its card, and hours in chat are rounded to the hour, since they’re an estimate.',
+      'Chat logs: picking a day or a month scrolls to its messages while they’re still loading.',
+    ],
+  },
+  {
     version: '1.226.0',
     date: '2026-12-22',
     changes: [

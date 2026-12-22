@@ -59,7 +59,7 @@ export function Activity({ d, h, years, year, month, day, onYear, onMonth, onDay
       </div>
 
       <CalendarYear
-        bare split rest max={22}
+        bare split rest max={24}
         year={year}
         from={`${d.months[0]}-01`}
         to={todayKey()}

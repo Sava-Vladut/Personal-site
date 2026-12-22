@@ -47,13 +47,17 @@ export function CalendarYear({ year, from, to, cls, tip, label, onPick, can, pic
   const jan1 = new Date(year, 0, 1);
   // the Monday of the week the year starts in
   const mon = new Date(year, 0, 1 - ((jan1.getDay() + 6) % 7)).getTime();
-  const L = 30, T = bare ? 18 : 36;
   const colOf = (d: Date) => Math.floor(Math.round((d.getTime() - mon) / DAY) / 7);
   const halves = !!split && W > 0 && W < SPLIT_UNDER;
+  const L = halves ? 26 : 30, T = bare ? 18 : 36;
   // the second half starts with the week July does
   const mid = halves ? colOf(new Date(year, 6, 1)) : COLS;
-  const cols = halves ? Math.max(mid, colOf(new Date(year, 11, 31)) + 1 - mid) : COLS;
-  const cell = Math.max(5, Math.min(max, Math.floor((W - L) / cols)));
+  // years stacked under each other keep one width; a year on its own takes all it has
+  const own = colOf(new Date(year, 11, 31)) + 1;
+  const cols = halves ? Math.max(mid, own - mid) : bare ? own : COLS;
+  // whole px, but thirds on a phone (as fine as its screen), where a px a day is a tenth of the width
+  const fine = halves ? 3 : 1;
+  const cell = Math.max(5, Math.min(max, Math.floor(((W - L) / cols) * fine) / fine));
   const gap = cell > 16 ? 3 : cell >= 10 ? 2 : 1;
   const under = 7 * cell + 24; // from one half's top to the next one's
   const w = L + cols * cell, h = T + 7 * cell + (halves ? under : 0);
