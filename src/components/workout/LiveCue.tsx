@@ -8,7 +8,7 @@ import { Icon } from '../icons';
 import '../../styles/live-cue.css';
 
 /** The workout and its neighbours, and the pages that are a screen of their own. */
-const HIDDEN: RouteName[] = ['workout', 'training', 'pushups', 'advent', 'note', 'map', 'intro'];
+const HIDDEN: RouteName[] = ['workout', 'training', 'pushups', 'note', 'map', 'intro'];
 
 export function LiveCue({ route }: { route: RouteName }) {
   const live = useWorkouts().find((w) => w.end === null);

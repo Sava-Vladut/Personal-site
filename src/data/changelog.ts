@@ -11,6 +11,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.225.1',
+    date: '2026-12-22',
+    changes: [
+      'Removed Workout Advent, the Christmas calendar in Workout. The push-ups and workouts you did for it stay in your history.',
+    ],
+  },
+  {
     version: '1.225.0',
     date: '2026-12-22',
     changes: [

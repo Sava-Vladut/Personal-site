@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
-export type RouteName = 'journal' | 'tracker' | 'people' | 'media' | 'stats' | 'settings' | 'note' | 'person' | 'book' | 'song' | 'mind' | 'map' | 'twitch' | 'streamer' | 'repos' | 'repo' | 'traps' | 'laws' | 'friends' | 'seduction' | 'status' | 'countdown' | 'games' | 'chatlogs' | 'watch' | 'tiktok' | 'workout' | 'pushups' | 'advent' | 'training' | 'intro';
+export type RouteName = 'journal' | 'tracker' | 'people' | 'media' | 'stats' | 'settings' | 'note' | 'person' | 'book' | 'song' | 'mind' | 'map' | 'twitch' | 'streamer' | 'repos' | 'repo' | 'traps' | 'laws' | 'friends' | 'seduction' | 'status' | 'countdown' | 'games' | 'chatlogs' | 'watch' | 'tiktok' | 'workout' | 'pushups' | 'training' | 'intro';
 export interface Route {
   name: RouteName;
   id?: string;
@@ -25,9 +25,10 @@ function parse(visit = ++visits): Route {
     query.set('game', head);
     return { name: 'games', query, visit };
   }
+  if (head === 'advent') return { name: 'workout', query, visit }; // the Christmas calendar, gone since 1.225.1
   if (head === 'intro') return { name: 'intro', query, visit };
   if (head === 'tiktok') return { name: 'tiktok', id: id || undefined, query, visit }; // #/tiktok/download is its download page
-  if (head === 'tracker' || head === 'people' || head === 'media' || head === 'stats' || head === 'settings' || head === 'map' || head === 'twitch' || head === 'streamer' || head === 'repos' || head === 'traps' || head === 'laws' || head === 'friends' || head === 'seduction' || head === 'status' || head === 'countdown' || head === 'games' || head === 'chatlogs' || head === 'watch' || head === 'tiktok' || head === 'workout' || head === 'pushups' || head === 'advent' || head === 'training') return { name: head, query, visit };
+  if (head === 'tracker' || head === 'people' || head === 'media' || head === 'stats' || head === 'settings' || head === 'map' || head === 'twitch' || head === 'streamer' || head === 'repos' || head === 'traps' || head === 'laws' || head === 'friends' || head === 'seduction' || head === 'status' || head === 'countdown' || head === 'games' || head === 'chatlogs' || head === 'watch' || head === 'tiktok' || head === 'workout' || head === 'pushups' || head === 'training') return { name: head, query, visit };
   return { name: 'journal', query, visit };
 }
 

@@ -308,7 +308,7 @@ export function itemOf(m: Move, last: WSet[] | undefined, live: boolean): Item {
   return { move: snapOf(m), sets, pair: m.pair, rest: REST[m.kind], note: '' };
 }
 
-/** Keeps push-ups done on their own (counted by the camera, or ticked on the advent calendar) as a short workout, a set for each number. */
+/** Keeps push-ups done on their own (counted by the camera) as a short workout, a set for each number. */
 export async function savePushups(reps: number[], start: number, end: number, bw: number) {
   const move = findExercise(await loadExercises(), 'Pushups');
   if (!move) throw new Error('no push-ups in the exercise list');
