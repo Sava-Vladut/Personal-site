@@ -50,6 +50,14 @@ const Reveal = ({ open, row, children }: { open: boolean; row?: boolean; childre
   <Unfold open={open} class={row ? 'list-row' : undefined}>{children}</Unfold>
 );
 
+/** Its sections, in order, for the chips under the title. `settings?at=<id>` opens the page on one of them. */
+const PARTS: [string, string][] = [
+  ['appearance', t('Appearance')], ['privacy', t('Privacy')], ['sign-in', t('Sign-in')], ['public', t('Public notes')], ['weather', t('Weather & places')],
+  ['spotify', 'Spotify'], ['github', 'GitHub'], ['data', t('Your data')], ['install', t('Install')], ['extension', t('Chrome extension')],
+];
+/** Other names a link may use for one. */
+const ALSO: Record<string, string> = { places: 'weather', sync: 'data' };
+
 function ago(time: number) {
   const m = Math.round((Date.now() - time) / 60_000);
   return m < 1 ? t('just now') : m < 60 ? t('{n} min ago', { n: m }) : m < 1440 ? t('{n} h ago', { n: Math.round(m / 60) }) : new Date(time).toLocaleDateString(LOCALE);
@@ -101,6 +109,25 @@ export function Settings({ query }: { query: URLSearchParams }) {
     }
     return () => removeEventListener('online', check);
   }, []);
+
+  // a section jumped to is ringed for a moment
+  const [lit, setLit] = useState('');
+  const jump = (id: string, behavior: ScrollBehavior) => {
+    const el = document.getElementById('set-' + id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : behavior });
+    el.focus({ preventScroll: true });
+    setLit(id);
+  };
+  useEffect(() => {
+    if (!lit) return;
+    const off = setTimeout(() => setLit(''), 1600);
+    return () => clearTimeout(off);
+  }, [lit]);
+  const at = query.get('at');
+  // not when "back" returns here: the page goes to where it was left (app.tsx)
+  useEffect(() => { if (at && history.state?.mmY == null) jump(ALSO[at] ?? at, 'instant'); }, [at]);
+  const part = (id: string) => ({ id: 'set-' + id, tabIndex: -1, class: `section${lit === id ? ' is-lit' : ''}` });
 
   const download = async () => {
     const blob = new Blob([await exportJSON()], { type: 'application/json' });
@@ -209,9 +236,16 @@ export function Settings({ query }: { query: URLSearchParams }) {
 
   return (
     <div class="page">
-      <PageHead title={t('Settings')} back={() => goBack()} />
+      <PageHead title={t('Settings')} back={() => goBack()} wheel />
 
-      <section class="section">
+      <nav class="chips scroll-x set-jump" aria-label={t('Jump to')}>
+        {PARTS.map(([id, name]) => (id !== 'install' || !standalone) && <button class="chip" key={id} onClick={() => jump(id, 'smooth')}>{name}</button>)}
+      </nav>
+
+      {/* two columns on a wide screen, one after the other on a phone */}
+      <div class="set-cols">
+      <div class="set-col">
+      <section {...part('appearance')}>
         <h2 class="section-title">{t('Appearance')}</h2>
         <div class="card list">
           <div class="list-row">
@@ -277,10 +311,7 @@ export function Settings({ query }: { query: URLSearchParams }) {
         </div>
       </section>
 
-      <WheelEditor open={wheelOpen} onClose={() => setWheelOpen(false)} />
-      <WidgetEditor open={feedOpen} onClose={() => setFeedOpen(false)} />
-
-      <section class="section">
+      <section {...part('privacy')}>
         <h2 class="section-title">{t('Privacy')}</h2>
         <div class="card list">
           <label class="list-row">
@@ -293,7 +324,7 @@ export function Settings({ query }: { query: URLSearchParams }) {
         </div>
       </section>
 
-      <section class="section">
+      <section {...part('sign-in')}>
         <h2 class="section-title">{t('Sign-in')}</h2>
         <div class="card list">
           <div class="list-row">
@@ -307,9 +338,9 @@ export function Settings({ query }: { query: URLSearchParams }) {
         </div>
       </section>
 
-      <PublicNotes />
+      <PublicNotes part={part('public')} />
 
-      <section class="section">
+      <section {...part('weather')}>
         <h2 class="section-title">{t('Weather & places')}</h2>
         <div class="card list">
           <label class="list-row">
@@ -351,7 +382,9 @@ export function Settings({ query }: { query: URLSearchParams }) {
         </div>
       </section>
 
-      <section class="section">
+      </div>
+      <div class="set-col">
+      <section {...part('spotify')}>
         <h2 class="section-title">Spotify</h2>
         <div class="card list">
           <div class="list-row">
@@ -376,7 +409,7 @@ export function Settings({ query }: { query: URLSearchParams }) {
         </div>
       </section>
 
-      <section class="section">
+      <section {...part('github')}>
         <h2 class="section-title">GitHub</h2>
         <div class="card list">
           <div class="list-row">
@@ -406,7 +439,7 @@ export function Settings({ query }: { query: URLSearchParams }) {
         </div>
       </section>
 
-      <section class="section">
+      <section {...part('data')}>
         <h2 class="section-title">{t('Your data')}</h2>
         <div class="card list">
           <div class="list-row">
@@ -464,7 +497,7 @@ export function Settings({ query }: { query: URLSearchParams }) {
       </section>
 
       {!standalone && (
-        <section class="section">
+        <section {...part('install')}>
           <h2 class="section-title">{t('Install')}</h2>
           <div class="card list">
             <div class="list-row">
@@ -478,7 +511,7 @@ export function Settings({ query }: { query: URLSearchParams }) {
       )}
 
       {/* the zip is made by the build (scripts/zip-extension.mjs) from extension/ */}
-      <section class="section">
+      <section {...part('extension')}>
         <h2 class="section-title">{t('Chrome extension')}</h2>
         <div class="card list">
           <div class="list-row">
@@ -495,6 +528,9 @@ export function Settings({ query }: { query: URLSearchParams }) {
         </div>
       </section>
 
+      </div>
+      </div>
+
       <button class="version" onClick={() => import('../components/Changelog').then((m) => { setChangelogSheet(() => m.ChangelogSheet); setChangelog(true); }, () => {})}>{t('Version {v}', { v: LATEST.version })}</button>
 
       <p class="credit">
@@ -502,6 +538,8 @@ export function Settings({ query }: { query: URLSearchParams }) {
         {t('Weather and place search from Open-Meteo. Place names and maps © OpenStreetMap contributors. Icons: Tabler Icons and Microsoft Fluent Emoji (MIT). Type: Source Serif 4 and Instrument Sans (OFL).')}
       </p>
 
+      <WheelEditor open={wheelOpen} onClose={() => setWheelOpen(false)} />
+      <WidgetEditor open={feedOpen} onClose={() => setFeedOpen(false)} />
       <ConnectSetup redirect={sp?.redirect} open={setup} onClose={() => setSetup(false)} />
       <HomeSheet open={homeOpen} current={settings.home} onClose={() => setHomeOpen(false)} onPick={setHome} />
       <JoinSheet open={joining} onClose={() => setJoining(false)} />
@@ -567,15 +605,16 @@ function JoinSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-/** Every version, newest first, with what it changed. */
 /** Every note that's public right now, from the server, so any of them can be switched off even if the note itself is gone. */
-function PublicNotes() {
+function PublicNotes({ part }: { part: { id: string; tabIndex: number; class: string } }) {
   const entries = useEntries();
   const [items, setItems] = useState<SharedItem[] | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => {
+  const load = () => {
+    setError('');
     listShared().then((list) => setItems(list), (e) => setError((e as Error).message));
-  }, []);
+  };
+  useEffect(load, []);
 
   const stop = async (n: SharedItem) => {
     if (!(await ask({ title: t('Stop sharing “{title}”?', { title: n.title || t('Untitled') }), text: t('Its link will stop working for everyone.'), ok: t('Stop sharing'), danger: true }))) return;
@@ -591,13 +630,21 @@ function PublicNotes() {
   const copyLink = (n: SharedItem) => copy(shareUrl(n.token));
 
   return (
-    <section class="section">
+    <section {...part}>
       <h2 class="section-title">{t('Public notes')}</h2>
       <div class="card list fade-rows-soft">
         {error ? (
-          <div class="list-row"><div class="muted small">{error}</div></div>
+          <div class="list-row">
+            <div class="public-trouble" role="alert">
+              <h3 class="title-s">{t('Couldn’t load your public notes')}</h3>
+              <p class="muted small">{error}</p>
+              <button class="btn btn-quiet" onClick={load}><Icon name="refresh" size={18} /> {t('Try again')}</button>
+            </div>
+          </div>
         ) : !items ? (
-          <div class="list-row"><div class="muted small loading-note">{t('Loading…')}</div></div>
+          <div class="list-row">
+            <div class="public-ghosts" role="status" aria-label={t('Loading…')}><span class="ghost" /><span class="ghost" /></div>
+          </div>
         ) : !items.length ? (
           <div class="list-row">
             <div>

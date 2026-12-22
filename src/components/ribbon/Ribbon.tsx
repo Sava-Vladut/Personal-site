@@ -911,7 +911,7 @@ export function Ribbon(p: RibbonProps) {
             <Icon name="dots" size={18} />
           </button>
           <button type="button" class="rb-done" onClick={a.done} disabled={a.busy}>
-            {t('Done')}
+            {a.busy ? t('Adding…') : t('Done')}
           </button>
         </div>
         <div class="rb-tabs">
@@ -942,7 +942,7 @@ export function Ribbon(p: RibbonProps) {
             aria-label={reading ? t('Reading: switch to editing') : t('Editing: switch to reading')}
             onClick={() => a.setReading(!reading)}
           >
-            <Icon name={reading ? 'book' : 'pencil'} size={15} />
+            <Icon name={reading ? 'book' : 'pencil'} size={16} />
             {reading ? t('Reading') : t('Editing')}
           </button>
         </div>

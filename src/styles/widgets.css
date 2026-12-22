@@ -14,7 +14,7 @@
 .notices > .unfold .notice::before, .notice-slot + .notice-slot .notice::before { content: ''; position: absolute; inset: -0.5px 12px auto 56px; height: 1px; background: var(--line); }
 .notice:has(.notice-go:active) { scale: 0.98; transition-duration: var(--dur-2), var(--dur-0); }
 @media (hover: hover) { .notice:hover { background: color-mix(in oklab, var(--c) 8%, transparent); } .notice:hover .notice-x { opacity: 1; } }
-.notice-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 2px 8px 8px; text-align: left; color: var(--ink); }
+.notice-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; text-align: left; color: var(--ink); }
 /* put away: small and quiet, a clear tap target all the same */
 .notice-x {
   flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-right: 4px; border-radius: 50%;
@@ -22,9 +22,14 @@
 }
 @media (hover: hover) { .notice-x:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 8%, transparent); } }
 .notice-x:active { background: color-mix(in oklab, var(--ink) 10%, transparent); }
+@media (pointer: coarse) {
+  .notice-x { position: relative; margin-left: 4px; }
+  .notice-x::before { content: ''; position: absolute; inset: -6px -4px; }
+  .widgets .coming-chip { gap: 8px; }
+}
 /* the lines past the first few, a tap away */
 .notice-more {
-  display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; margin-top: 2px; padding: 7px;
+  display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; margin-top: 2px; padding: 8px;
   border-top: 1px solid var(--line); font-size: var(--text-s); font-weight: var(--w-medium); color: var(--ink-3);
   transition: color var(--dur-2);
 }

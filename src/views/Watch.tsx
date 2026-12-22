@@ -1,14 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import Hls, { FetchLoader } from 'hls.js/light';
 import type { FragmentLoaderConstructor } from 'hls.js';
-import { goBack, navigate } from '../lib/router';
+import { goBack, navigate, pushBack } from '../lib/router';
 import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
 import { Sky } from '../components/Sky';
-import { t } from '../lib/i18n';
+import { ChannelNames, CHANNEL_NAMES } from '../components/ChannelNames';
+import { focusIn, giveBack } from '../components/Sheet';
+import { LOCALE, t } from '../lib/i18n';
 import { LiveChat } from '../components/LiveChat';
 import { channelInfo, type ChannelInfo } from '../lib/twitchChat';
-import { hours } from '../lib/streamer';
+import { hours, useChoices } from '../lib/streamer';
+import { rememberWatched, watched } from '../lib/channels';
+import { useMinerShown } from '../lib/twitch';
 import '../styles/stats.css';
 import '../styles/twitch.css';
 import '../styles/streamer.css';
@@ -56,22 +60,7 @@ class ChunkLoader extends FetchLoader {
   }
 }
 
-const RECENT_KEY = 'mm-watch-recent';
 const cleanLogin = (s: string) => s.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/^@/, '').replace(/[^a-z0-9_]/g, '').slice(0, 25);
-
-function readRecent(): string[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-    return Array.isArray(list) ? list.filter((s): s is string => typeof s === 'string').slice(0, 8) : [];
-  } catch {
-    return [];
-  }
-}
-function remember(login: string) {
-  const next = [login, ...readRecent().filter((s) => s !== login)].slice(0, 8);
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch {}
-  return next;
-}
 
 function useAccent() {
   useLayoutEffect(() => {
@@ -94,7 +83,7 @@ const INFO_EVERY = 120_000;
 export function Watch({ query }: { query: URLSearchParams }) {
   useAccent();
   const channel = cleanLogin(query.get('channel') ?? '');
-  const [recent, setRecent] = useState(readRecent);
+  const [recent, setRecent] = useState(watched);
   const [low, setLow] = useState(readLow);
   const [chatOn, setChatOn] = useState(readChatOn);
   const [sync, setSync] = useState(readSync);
@@ -136,13 +125,16 @@ export function Watch({ query }: { query: URLSearchParams }) {
     };
   }, []);
   useEffect(() => { setFullChat(false); }, [full]);
-  // the page's own full screen ends with Escape too
+  // the back button closes the menu, as it does a sheet (here, not in the menu: the player it's in starts over with
+  // low latency). The page's own full screen ends with it too, and with Escape (which closes the menu over it first)
+  useLayoutEffect(() => (menu ? pushBack(() => setMenu(false)) : undefined), [menu]);
+  useLayoutEffect(() => (own ? pushBack(() => setOwn(false)) : undefined), [own]);
   useEffect(() => {
-    if (!own) return;
+    if (!own || menu) return;
     const key = (e: KeyboardEvent) => e.key === 'Escape' && setOwn(false);
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
-  }, [own]);
+  }, [own, menu]);
   const toggleFull = () => {
     const d = document as Fs;
     if (own) { setOwn(false); return; }
@@ -172,16 +164,29 @@ export function Watch({ query }: { query: URLSearchParams }) {
     return () => { live = false; clearInterval(every); };
   }, [channel]);
 
-  const go = (c: string) => navigate(`watch?channel=${c}`, true);
+  // from the channel box it's a page of its own, so back returns to the box; from one channel to the next takes its place
+  const go = (c: string) => {
+    const to = `watch?channel=${c}`;
+    const open = history.state?.mmSheet;
+    if (!open) return navigate(to, !!channel);
+    // the menu (and full screen, a close-up in the chat) has entries of its own in the history: those go first, or
+    // closing them would bring the channel before back
+    addEventListener('popstate', () => {
+      navigate(to, true);
+      if (own) setTimeout(() => setOwn(true)); // stays full screen, once it has closed
+    }, { once: true });
+    history.go(-open);
+  };
 
   if (!channel) {
     return (
       <div class="page stats-page tw-page sr-page cl-page">
         <div class="journal-top stats-top" style={{ '--sky': 'var(--emo-fear)' }}>
           <Sky world="fear" letters="live" />
-          <PageHead title={t('Watch live')} back={() => goBack()} subtitle={t('A Twitch stream, a few seconds behind live')} />
+          <PageHead title={t('Watch live')} back={() => goBack()} wheel world="fear" subtitle={t('A Twitch stream, a few seconds behind live')} />
           <Find channel="" recent={recent} go={go} />
         </div>
+        {!recent.length && <p class="empty-note center">{t('Type a channel to watch it live.')}</p>}
       </div>
     );
   }
@@ -208,7 +213,7 @@ export function Watch({ query }: { query: URLSearchParams }) {
           recent={recent}
           go={go}
           onBehind={(n) => { behind.current = n; }}
-          onPlaying={() => setRecent(remember(channel))}
+          onPlaying={() => setRecent(rememberWatched(channel))}
         />
         {showChat && <LiveChat key={channel} login={channel} info={info} behind={behind} sync={sync} />}
       </div>
@@ -218,6 +223,8 @@ export function Watch({ query }: { query: URLSearchParams }) {
 
 /** The channel box, and the channels watched lately. */
 function Find({ channel, recent, go, focus }: { channel: string; recent: string[]; go: (c: string) => void; focus?: boolean }) {
+  // who of them is live, as far as Streamer stats' list of channels knows
+  const live = new Set(useChoices(0, !!useMinerShown()).data?.filter((c) => c.live).map((c) => c.login));
   const [typed, setTyped] = useState(channel);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (focus) input.current?.focus(); }, []);
@@ -237,17 +244,19 @@ function Find({ channel, recent, go, focus }: { channel: string; recent: string[
             onInput={(e) => setTyped(e.currentTarget.value)}
             placeholder={t('Channel')}
             aria-label={t('Channel')}
+            list={CHANNEL_NAMES}
             autocomplete="off"
             autocapitalize="off"
             spellcheck={false}
             enterKeyHint="go"
           />
         </label>
+        <ChannelNames />
         <button class="btn btn-primary" disabled={!cleanLogin(typed)}>{t('Watch')}</button>
       </form>
       {recent.length > 0 && (
         <div class="chips filters scroll-x" role="toolbar" aria-label={t('Recent channels')}>
-          {recent.map((c) => <button class="chip" aria-pressed={c === channel} onClick={() => go(c)}>{c}</button>)}
+          {recent.map((c) => <button class="chip" aria-pressed={c === channel} onClick={() => go(c)}>{live.has(c) && <span class="tw-live" aria-label={t('live')} />}{c}</button>)}
         </div>
       )}
     </>
@@ -447,6 +456,9 @@ function Player({ login, low, onLow, chat, onChat, full, onFull, sync, onSync, m
     v.play().catch(() => {});
   };
 
+  // whatever is open over the page closes first, as with the phone's own back
+  const back = () => (history.state?.mmSheet ? history.back() : goBack('watch'));
+
   const playPause = () => {
     const v = video.current!;
     if (v.paused) { v.play().catch(() => {}); poke(); } else v.pause();
@@ -508,7 +520,10 @@ function Player({ login, low, onLow, chat, onChat, full, onFull, sync, onSync, m
         {message && (
           <div class="wt-over">
             <p>{message}</p>
-            <button class="btn btn-quiet" onClick={() => setAgain((n) => n + 1)}><Icon name="refresh" size={18} /> {t('Try again')}</button>
+            <div class="wt-over-row">
+              <button class="btn btn-quiet" onClick={() => setAgain((n) => n + 1)}><Icon name="refresh" size={18} /> {t('Try again')}</button>
+              <button class="btn btn-quiet" onClick={() => setMenu(true)}><Icon name="search" size={18} /> {t('Another channel')}</button>
+            </div>
           </div>
         )}
         {muted && state === 'playing' && (
@@ -516,7 +531,7 @@ function Player({ login, low, onLow, chat, onChat, full, onFull, sync, onSync, m
         )}
         <div class="wt-ctl" data-shown={controls ? '' : undefined}>
           <div class="wt-ctl-row">
-            <button class="wt-ic" onClick={() => goBack()} aria-label={t('Back')}><Icon name="arrow-left" /></button>
+            <button class="wt-ic" onClick={back} aria-label={t('Back')}><Icon name="arrow-left" /></button>
             <span class="wt-name">{info?.name ?? login}</span>
             <button class="wt-ic" onClick={() => setMenu(true)} aria-label={t('Settings')} title={t('Settings')}><Icon name="settings" /></button>
             <button class="wt-ic" onClick={onFull} aria-label={full ? t('Exit full screen') : t('Full screen')} title={full ? t('Exit full screen') : t('Full screen')}>
@@ -551,6 +566,14 @@ function Menu(p: {
   chat: boolean; onChat: () => void; sync: boolean; onSync: () => void; recent: string[]; go: (c: string) => void;
   close: () => void;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  // the focus comes in, and goes back where it was, as with a sheet
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const el = panel.current;
+    focusIn(el);
+    return () => giveBack(prev, el);
+  }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && p.close();
     addEventListener('keydown', key);
@@ -560,11 +583,11 @@ function Menu(p: {
   return (
     <>
       <div class="wt-menu-back" onClick={p.close} />
-      <div class="wt-menu" role="dialog" aria-label={t('Settings')}>
+      <div class="wt-menu" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('Settings')}>
         <header class="wt-menu-head">
           <div>
             <strong>{p.info?.name ?? p.login}</strong>
-            {s && <p>{[s.game, t('{n} watching', { n: s.viewers.toLocaleString() }), s.since ? t('Live for {time}', { time: hours(Date.now() - s.since) }) : null].filter(Boolean).join(' · ')}</p>}
+            {s && <p>{[s.game, t('{n} watching', { n: s.viewers.toLocaleString(LOCALE) }), s.since ? t('Live for {time}', { time: hours(Date.now() - s.since) }) : null].filter(Boolean).join(' · ')}</p>}
             {s?.title && <p class="wt-menu-title">{s.title}</p>}
           </div>
           <button class="wt-menu-x" onClick={p.close} aria-label={t('Close')}><Icon name="x" size={18} /></button>
@@ -596,9 +619,12 @@ function Menu(p: {
           <p class="wt-menu-label">{t('Another channel')}</p>
           <Find channel={p.login} recent={p.recent} go={p.go} />
         </div>
-        <a class="wt-menu-link" href={`https://www.twitch.tv/popout/${p.login}/chat`} target="_blank" rel="noopener noreferrer">
-          {t('Chat on Twitch')} <Icon name="external-link" size={14} />
-        </a>
+        <div class="wt-menu-links">
+          <button class="wt-menu-link" onClick={() => navigate(`streamer?channel=${p.login}`)}>{t('Streamer stats')} <Icon name="chevron-right" size={14} /></button>
+          <a class="wt-menu-link" href={`https://www.twitch.tv/popout/${p.login}/chat`} target="_blank" rel="noopener noreferrer">
+            {t('Chat on Twitch')} <Icon name="external-link" size={14} />
+          </a>
+        </div>
       </div>
     </>
   );
@@ -606,9 +632,9 @@ function Menu(p: {
 
 function Opt({ label, hint, on, toggle }: { label: string; hint: string; on: boolean; toggle: () => void }) {
   return (
-    <div class="wt-opt">
+    <label class="wt-opt">
       <div><strong>{label}</strong><p>{hint}</p></div>
       <button class="switch" role="switch" aria-checked={on} aria-label={label} onClick={toggle} />
-    </div>
+    </label>
   );
 }

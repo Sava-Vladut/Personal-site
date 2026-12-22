@@ -52,6 +52,16 @@ export function Tile({ icon, label: l, value, small, sub, delta, meter, pips, k 
   );
 }
 
+/** A tab with nothing in the range picked, though there may be in a longer one. */
+export function RangeEmpty({ text, onAll }: { text: string; onAll?: () => void }) {
+  return (
+    <div class="empty-note center">
+      <p>{text}</p>
+      {onAll && <button class="btn btn-quiet" onClick={onAll}>{t('Show all time')}</button>}
+    </div>
+  );
+}
+
 /** A feeling or world as a small chip tinted with its own colour. */
 export function WorldChip({ core, children }: { core: string; children: preact.ComponentChildren }) {
   return (

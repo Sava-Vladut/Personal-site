@@ -12,6 +12,8 @@ import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
 import { Sheet } from '../components/Sheet';
 import { Sky } from '../components/Sky';
+import { StatGhosts } from '../components/StatGhosts';
+import { ChannelNames, CHANNEL_NAMES } from '../components/ChannelNames';
 import { LOCALE, noun, t } from '../lib/i18n';
 import '../styles/stats.css';
 import '../styles/twitch.css';
@@ -70,6 +72,8 @@ export function ChatLogs({ query }: { query: URLSearchParams }) {
         <PageHead
           title={t('Chat logs')}
           back={() => goBack()}
+          wheel
+          world="fear"
           actions={
             <button class="icon-btn" onClick={() => setSheet('')} aria-label={t('Channels recorded here')} title={t('Channels recorded here')}>
               <Icon name="broadcast" />
@@ -85,6 +89,7 @@ export function ChatLogs({ query }: { query: URLSearchParams }) {
               onInput={(e) => setTypedChannel(e.currentTarget.value)}
               placeholder={t('Channel')}
               aria-label={t('Channel')}
+              list={CHANNEL_NAMES}
               autocomplete="off"
               autocapitalize="off"
               spellcheck={false}
@@ -104,6 +109,7 @@ export function ChatLogs({ query }: { query: URLSearchParams }) {
               enterKeyHint="search"
             />
           </label>
+          <ChannelNames />
           <button class="btn btn-primary" disabled={!cleanLogin(typedChannel) || !cleanLogin(typedUser)}>{t('Look up')}</button>
         </form>
         {recent.length > 0 && (
@@ -126,8 +132,14 @@ export function ChatLogs({ query }: { query: URLSearchParams }) {
           <button class="btn btn-quiet" onClick={() => setAgain((n) => n + 1)}><Icon name="refresh" size={18} /> {t('Try again')}</button>
         </div>
       ) : key ? (
-        <p class="empty-note center loading-note">{t('Asking the log archives about {user} in {channel}…', { user, channel })}</p>
-      ) : null}
+        <>
+          {/* the archives are slow to answer, so it says what it's waiting for */}
+          <p class="empty-note center loading-note">{t('Asking the log archives about {user} in {channel}…', { user, channel })}</p>
+          <StatGhosts top={190} wide />
+        </>
+      ) : !recent.length && (
+        <p class="empty-note center">{t('Type a channel and a user to read what they wrote there.')}</p>
+      )}
 
       <RecordedSheet open={sheet !== null} add={sheet ?? ''} onClose={() => setSheet(null)} onChange={() => setAgain((n) => n + 1)} />
     </div>
@@ -274,7 +286,8 @@ function ActivityYear({ d, year, now, day, onDay }: { d: Lookup; year: number; n
     io.observe(el);
     return () => io.disconnect();
   }, [near]);
-  const a = useYearDays(d.channel.login, d.user.login, year, near ? d.months : NO_MONTHS);
+  const [again, setAgain] = useState(0);
+  const a = useYearDays(d.channel.login, d.user.login, year, near ? d.months : NO_MONTHS, again);
   const days = a.days;
   const logged = useMemo(() => new Set(d.months), [d.months]);
   const reading = !near || a.waiting.size > 0;
@@ -328,7 +341,7 @@ function ActivityYear({ d, year, now, day, onDay }: { d: Lookup; year: number; n
           );
         }}
       />
-      {a.error && <p class="hint danger">{a.error}</p>}
+      {a.error && <Failed why={a.error} onRetry={() => setAgain((n) => n + 1)} />}
       {!reading && stats.active > 0 && (
         <div class="cl-facts">
           <span><b>{num(stats.active)}</b> {noun(stats.active, 'day', 'days')} {t('with messages')}</span>
@@ -350,13 +363,22 @@ function ActivityYear({ d, year, now, day, onDay }: { d: Lookup; year: number; n
   );
 }
 
+/** Part of the report didn't load: why, and another go. */
+const Failed = ({ why, onRetry }: { why: string; onRetry: () => void }) => (
+  <div class="empty-note" role="alert">
+    <p>{why}</p>
+    <button class="btn btn-quiet" onClick={onRetry}><Icon name="refresh" size={18} /> {t('Try again')}</button>
+  </div>
+);
+
 /* ---------- the lines ---------- */
 
 function Messages({ d, emotes, month, day, year, onMonth, onAll }: { d: Lookup; emotes: Emotes | null; month: string; day: string | null; year: number; onMonth: (m: string) => void; onAll: () => void }) {
-  const m = useLoad(month ? `${d.channel.id}|${d.user.id}|${month}` : null, () => loadMonth(d.channel.login, d.user.login, month));
+  const [again, setAgain] = useState(0);
+  const m = useLoad(month ? `${d.channel.id}|${d.user.id}|${month}|${again}` : null, () => loadMonth(d.channel.login, d.user.login, month));
   const [typed, setTyped] = useState('');
   const [asked, setAsked] = useState('');
-  const found = useLoad(asked ? `${d.channel.id}|${d.user.id}|${year}|${asked}` : null, () => search(d.channel.login, d.user.login, year, asked));
+  const found = useLoad(asked ? `${d.channel.id}|${d.user.id}|${year}|${asked}|${again}` : null, () => search(d.channel.login, d.user.login, year, asked));
   const [shown, setShown] = useState(DAYS_SHOWN);
   const i = d.months.indexOf(month);
   const prev = i > 0 ? d.months[i - 1] : null;
@@ -432,18 +454,21 @@ function Messages({ d, emotes, month, day, year, onMonth, onAll }: { d: Lookup; 
           />
         </label>
       </form>
-      {(asked || day) && (
+      {((asked && groups.length > 0) || (day && !asked)) && (
         <div class="chips cl-filters">
           {asked && <button class="chip" onClick={clear}><Icon name="x" size={14} /> {t('Clear search')}</button>}
           {day && !asked && <button class="chip" onClick={onAll}><Icon name="x" size={14} /> {t('Show all of {month}', { month: monthName(month) })}</button>}
         </div>
       )}
       {error ? (
-        <p class="hint danger">{error}</p>
+        <Failed why={error} onRetry={() => setAgain((n) => n + 1)} />
       ) : !lines ? (
         <div class="cl-ghosts" aria-hidden="true">{[70, 45, 85, 60, 35].map((w) => <span class="ghost" style={{ width: `${w}%` }} />)}</div>
       ) : !groups.length ? (
-        <p class="empty-note">{asked ? t('Nothing they wrote in {year} has “{q}” in it.', { year, q: asked }) : t('Nothing on this day.')}</p>
+        <div class="empty-note">
+          <p>{asked ? t('Nothing they wrote in {year} has “{q}” in it.', { year, q: asked }) : t('Nothing on this day.')}</p>
+          {asked && <button class="btn btn-quiet" onClick={clear}>{t('Clear search')}</button>}
+        </div>
       ) : (
         <div class={loading ? 'sr-stale' : ''}>
           {groups.slice(0, shown).map(([k, list]) => (

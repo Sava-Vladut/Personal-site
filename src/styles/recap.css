@@ -25,27 +25,32 @@
     0 0 0 4px color-mix(in oklab, var(--recap-gold) 16%, transparent),
     0 0 46px -6px color-mix(in oklab, var(--recap-gold) 55%, transparent),
     0 18px 60px -18px color-mix(in oklab, var(--recap-rose) 70%, transparent);
-  animation: recap-halo 6s ease-in-out infinite paused;
   transition: transform var(--dur-3) var(--ease-emph);
 }
-/* the ring of the year's colours turning slowly round the border */
-.recap-card::before {
-  content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit; padding: 1.5px;
-  background: conic-gradient(from var(--recap-turn, 0deg), var(--recap-gold), var(--r1), var(--recap-rose), var(--r2), var(--recap-dusk), var(--r3), var(--recap-gold));
+/* the glow round it swelling and settling: a brighter one behind the card, fading in and out */
+.recap-frame { position: relative; }
+.recap-halo {
+  position: absolute; inset: 0; pointer-events: none; border-radius: calc(var(--r-l) + 6px); opacity: 0;
+  box-shadow:
+    0 0 0 6px color-mix(in oklab, var(--recap-gold) 22%, transparent),
+    0 0 70px -4px color-mix(in oklab, var(--recap-gold) 70%, transparent),
+    0 22px 70px -16px color-mix(in oklab, var(--recap-rose) 80%, transparent);
+  animation: recap-halo 6s ease-in-out infinite paused;
+}
+@keyframes recap-halo { 50% { opacity: 1; } }
+/* the ring of the year's colours turning slowly round the border: a wheel of them as wide as the card's diagonal, seen
+   only through the border */
+.recap-ring {
+  position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; border-radius: inherit; padding: 1.5px;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.recap-ring i {
+  position: absolute; left: 50%; top: 50%; width: max(150%, 1000px); aspect-ratio: 1; translate: -50% -50%;
+  background: conic-gradient(var(--recap-gold), var(--r1), var(--recap-rose), var(--r2), var(--recap-dusk), var(--r3), var(--recap-gold));
   animation: recap-turn 14s linear infinite paused;
 }
-@property --recap-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-@keyframes recap-turn { to { --recap-turn: 360deg; } }
-@keyframes recap-halo {
-  50% {
-    box-shadow:
-      0 0 0 6px color-mix(in oklab, var(--recap-gold) 22%, transparent),
-      0 0 70px -4px color-mix(in oklab, var(--recap-gold) 70%, transparent),
-      0 22px 70px -16px color-mix(in oklab, var(--recap-rose) 80%, transparent);
-  }
-}
+@keyframes recap-turn { to { rotate: 360deg; } }
 @media (hover: hover) { .recap-card:hover { transform: translateY(-2px) scale(1.004); } }
 .recap-card:active { transform: scale(0.995); }
 
@@ -121,7 +126,7 @@
   background: linear-gradient(100deg, var(--recap-gold) 0%, var(--recap-rose) 28%, var(--r1) 46%, color-mix(in oklab, #fff 60%, var(--recap-gold)) 52%, var(--recap-gold) 62%, var(--recap-dusk) 85%, var(--recap-gold) 100%);
   background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 14px color-mix(in oklab, var(--recap-gold) 55%, transparent));
-  animation: recap-shimmer 9s ease-in-out infinite paused;
+  animation: recap-shimmer 9s ease-in-out 2 paused; /* twice as it appears, then it rests */
 }
 @keyframes recap-shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0% 0; } }
 .recap-title { font: var(--w-medium) var(--text-xl)/1.25 var(--serif); letter-spacing: -0.01em; }
@@ -130,8 +135,7 @@
 .recap-memory {
   position: relative; display: block; margin: 16px 0 4px; padding: 10px 14px; border-radius: var(--r-m);
   border-left: 3px solid color-mix(in oklab, var(--m, var(--recap-gold)) 75%, var(--recap-gold));
-  background: color-mix(in oklab, var(--surface) 55%, transparent);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  background: color-mix(in oklab, var(--surface) 72%, transparent);
   animation: recap-remember 1.4s var(--ease) backwards;
 }
 .recap-memory-when { display: block; font-size: var(--text-xs); color: var(--ink-3); letter-spacing: 0.04em; }
@@ -150,7 +154,7 @@
 }
 
 /* a knot for each thread that runs into it, in its note's colour */
-.recap-knots { position: relative; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 14px; }
+.recap-knots { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .recap-knots i {
   width: 9px; height: 9px; border-radius: 50%; background: var(--k);
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--k) 25%, transparent), 0 0 10px color-mix(in oklab, var(--k) 60%, transparent);
@@ -170,13 +174,11 @@
 .recap-banner .recap-year, .recap-banner .recap-stats { position: relative; }
 
 /* moving only while on screen */
-:is(.recap-card, .recap-banner)[data-live],
-.recap-card[data-live]::before,
-:is(.recap-card, .recap-banner)[data-live] :is(.recap-puffs i, .recap-leak, .recap-motes i, .recap-year) { animation-play-state: running; }
+.recap-halo:has(+ .recap-card[data-live]),
+:is(.recap-card, .recap-banner)[data-live] :is(.recap-ring i, .recap-puffs i, .recap-leak, .recap-motes i, .recap-year) { animation-play-state: running; }
 @media (hover: hover) { .recap-card[data-live]:hover .recap-grain { animation-play-state: running; } }
-:root:is([data-covered], .sheet-open, [data-nav]) :is(.recap-card, .recap-banner, .recap-puffs i, .recap-leak, .recap-motes i, .recap-year, .recap-grain),
-:root:is([data-covered], .sheet-open, [data-nav]) .recap-card::before { animation-play-state: paused; }
+:root:is([data-covered], .sheet-open, [data-nav]) :is(.recap-halo, .recap-ring i, .recap-puffs i, .recap-leak, .recap-motes i, .recap-year, .recap-grain) { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .recap-card, .recap-card::before, .recap-puffs i, .recap-leak, .recap-motes i, .recap-year, .recap-grain, .recap-memory, .recap-sky { animation: none; }
+  .recap-halo, .recap-ring i, .recap-puffs i, .recap-leak, .recap-motes i, .recap-year, .recap-grain, .recap-memory, .recap-sky { animation: none; }
   .recap-motes { display: none; }
 }

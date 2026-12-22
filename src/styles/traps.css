@@ -8,13 +8,13 @@
 
 /* ---------- the power gauge: power out of 100 as a ring ---------- */
 
-.tr-gauge { flex: none; display: block; }
-.tr-gauge-track { fill: none; stroke: var(--surface-3); stroke-width: 6; }
-.tr-gauge-fill { fill: none; stroke: var(--c); stroke-width: 6; stroke-linecap: round; }
+.mt-gauge { flex: none; display: block; }
+.mt-gauge-track { fill: none; stroke: var(--surface-3); stroke-width: 6; }
+.mt-gauge-fill { fill: none; stroke: var(--c); stroke-width: 6; stroke-linecap: round; }
 /* in a sheet: drawn once, with the meters, after the sheet has landed */
-.tr-gauge.is-draw .tr-gauge-fill { animation: tr-gauge var(--dur-5) var(--ease-emph) var(--dur-3) backwards; }
-@keyframes tr-gauge { from { stroke-dasharray: 0 999; } }
-.tr-gauge-num { font: var(--w-bold) 20px var(--sans); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.mt-gauge.is-draw .mt-gauge-fill { animation: mt-gauge var(--dur-5) var(--ease-emph) var(--dur-3) backwards; }
+@keyframes mt-gauge { from { stroke-dasharray: 0 999; } }
+.mt-gauge-num { font: var(--w-bold) 20px var(--sans); fill: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* ---------- an opened trap (in a sheet, or alone on a shared page) ---------- */
 
@@ -22,47 +22,47 @@
    scores it's made of across the full width under both, so their bars stay long. No hairlines: the gap groups them.
    With only the head above, the rail is about 540-630px tall, so on a wide screen it follows you down from the
    sheet's own 760px-tall rule (learn.css) with nothing cut off */
-.lrn-meters.tr-power { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; row-gap: 14px; }
-.tr-power-name { display: grid; gap: 2px; min-width: 0; margin: 0; }
-.tr-power-name > b { font-size: var(--text-base); font-weight: var(--w-bold); line-height: 1.25; color: var(--ink); }
-.tr-power-name > small { font-size: var(--text-m); line-height: 1.45; color: var(--ink-3); }
-.tr-power-meters { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
+.lrn-meters.mt-power { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; row-gap: 14px; }
+.mt-power-name { display: grid; gap: 2px; min-width: 0; margin: 0; }
+.mt-power-name > b { font-size: var(--text-base); font-weight: var(--w-bold); line-height: 1.25; color: var(--ink); }
+.mt-power-name > small { font-size: var(--text-m); line-height: 1.45; color: var(--ink-3); }
+.mt-power-meters { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
 
 /* "Try it on yourself": the line saying to answer first sits under the heading like a subtitle (6), not as a chapter's paragraph */
-.tr-d-ask { display: grid; gap: 6px; min-width: 0; }
-.tr-d-note { margin: 0; font-size: var(--text-m); line-height: 1.45; color: var(--ink-3); }
+.mt-d-ask { display: grid; gap: 6px; min-width: 0; }
+.mt-d-note { margin: 0; font-size: var(--text-m); line-height: 1.45; color: var(--ink-3); }
 
 /* how well the experiment has held up, at the foot of its aside: a quiet footnote under the story */
-.tr-ev { display: flex; align-items: flex-start; gap: 6px; font-size: var(--text-m); line-height: 1.45; color: var(--ink-3); }
-.tr-ev > svg { flex: none; margin-top: 2px; }
-.tr-ev b { font-weight: var(--w-bold); color: var(--ink-2); }
+.mt-ev { display: flex; align-items: flex-start; gap: 6px; font-size: var(--text-m); line-height: 1.45; color: var(--ink-3); }
+.mt-ev > svg { flex: none; margin-top: 2px; }
+.mt-ev b { font-weight: var(--w-bold); color: var(--ink-2); }
 
 /* how often you've caught yourself in a trap, on its row's top line */
-.tr-caught { display: inline-flex; align-items: center; gap: 3px; }
+.mt-caught { display: inline-flex; align-items: center; gap: 3px; }
 
 /* the method and closing cards: a paragraph, then lists or a link, 10 apart */
 
 /* ---------- the power map ---------- */
 
-.tr-map { max-width: 460px; margin: 0 auto; }
-.tr-map svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; }
+.mt-map { max-width: 460px; margin: 0 auto; }
+.mt-map svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; }
 /* every label is 14 units or more: at a phone's width the map is drawn at about .7, so they stay near 10px */
-.tr-map-ring circle { fill: none; stroke: var(--line); stroke-width: 0.8; }
-.tr-map-ring text { font: var(--w-medium) 14px var(--sans); fill: var(--ink-3); font-variant-numeric: tabular-nums; }
-.tr-map-spoke { stroke: color-mix(in oklab, var(--c) 30%, var(--line)); stroke-width: 0.8; stroke-dasharray: 2 4; }
-.tr-map-family { font: var(--w-bold) 15px var(--sans); fill: color-mix(in oklab, var(--c) 75%, var(--ink)); }
-.tr-map-kin path { fill: none; stroke: var(--c); stroke-width: 1.2; opacity: 0.6; stroke-dasharray: 3 3; }
-.tr-star { cursor: pointer; outline: none; }
-.tr-star-hit { fill: transparent; }
-.tr-star-dot {
+.mt-map-ring circle { fill: none; stroke: var(--line); stroke-width: 0.8; }
+.mt-map-ring text { font: var(--w-medium) 14px var(--sans); fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.mt-map-spoke { stroke: color-mix(in oklab, var(--c) 30%, var(--line)); stroke-width: 0.8; stroke-dasharray: 2 4; }
+.mt-map-family { font: var(--w-bold) 15px var(--sans); fill: color-mix(in oklab, var(--c) 75%, var(--ink)); }
+.mt-map-kin path { fill: none; stroke: var(--c); stroke-width: 1.2; opacity: 0.6; stroke-dasharray: 3 3; }
+.mt-star { cursor: pointer; outline: none; }
+.mt-star-hit { fill: transparent; }
+.mt-star-dot {
   fill: var(--c); stroke: var(--surface); stroke-width: 1.5; transform-box: fill-box; transform-origin: center;
   transition: scale var(--dur-2) var(--ease);
 }
-.tr-star.is-hot .tr-star-dot, .tr-star:focus-visible .tr-star-dot { scale: 1.6; }
-.tr-star:focus-visible .tr-star-dot { stroke: var(--ink); }
-.tr-star.is-kin .tr-star-dot { scale: 1.25; }
-.tr-map-hub circle { fill: var(--surface); stroke: var(--line-2); }
-.tr-map-hub text { font: var(--w-bold) 18px var(--sans); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.mt-star.is-hot .mt-star-dot, .mt-star:focus-visible .mt-star-dot { scale: 1.6; }
+.mt-star:focus-visible .mt-star-dot { stroke: var(--ink); }
+.mt-star.is-kin .mt-star-dot { scale: 1.25; }
+.mt-map-hub circle { fill: var(--surface); stroke: var(--line-2); }
+.mt-map-hub text { font: var(--w-bold) 18px var(--sans); fill: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* ---------- a wide screen: from 1024px (below it nothing here applies, so a phone is as it was) ---------- */
 
@@ -75,22 +75,22 @@
      (the last row takes whatever height the list needs, so the cards stay right under the quiz) */
   .traps-page .lrn { grid-template-rows: auto auto 1fr; row-gap: 12px; }
   .traps-page .lrn-main { display: contents; }
-  .traps-page .tr-list { grid-column: 1; grid-row: 1 / span 3; min-width: 0; }
-  .traps-page .tr-method { grid-column: 2; grid-row: 2; }
-  .traps-page .tr-more { grid-column: 2; grid-row: 3; }
+  .traps-page .mt-list { grid-column: 1; grid-row: 1 / span 3; min-width: 0; }
+  .traps-page .mt-method { grid-column: 2; grid-row: 2; }
+  .traps-page .mt-more { grid-column: 2; grid-row: 3; }
 
   /* a place in a ranked list sits level with the mark, not with the top of a tall card */
   .traps-page .lrn-main .lrn-rank { line-height: 34px; }
 
   /* the self-test is read in the column: the question and what the answer means at its running size, the answers
      one to a line (an option can be a 20-letter coin sequence) */
-  .lrn-sheet .tr-detail :is(.lrn-q, .lrn-verdict) { font-size: var(--text-l); }
+  .lrn-sheet .mt-detail :is(.lrn-q, .lrn-verdict) { font-size: var(--text-l); }
 
   /* the one tally takes half the column, as the two on the other sheets do, not a 640px bar */
-  .lrn-sheet .tr-detail .lrn-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lrn-sheet .mt-detail .lrn-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   /* the related traps: one to a line, like the link lists above them in Connections (learn.css fits two across) */
-  .lrn-sheet .lrn-detail.tr-detail .lrn-rows { grid-template-columns: minmax(0, 1fr); }
+  .lrn-sheet .lrn-detail.mt-detail .lrn-rows { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 1536px) {
   /* the list's columns keep the 340 minimum from 1024 on: the feature column grows to 480 here, and a 380 minimum
@@ -99,6 +99,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tr-gauge.is-draw .tr-gauge-fill { animation: none; }
-  .tr-star-dot { transition: none; }
+  .mt-gauge.is-draw .mt-gauge-fill { animation: none; }
+  .mt-star-dot { transition: none; }
 }

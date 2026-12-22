@@ -18,7 +18,8 @@ import { PageHead } from '../components/PageHead';
 import { LearnShare, SharedEntry, ShareButton, onSharedLink, type ShareTarget } from '../components/LearnShare';
 import { Sky } from '../components/Sky';
 import { SortChip } from '../components/collection';
-import { Aside, Caption, DetailHead, GroupHead, Ico, LensSwitch, LinkRow, Meter, Option, Row, Tally, Today, jumpTop, playIcon, shuffle, useLocal, Verdict, useLive, useSwapped } from '../components/learn';
+import { SearchField } from '../components/SearchField';
+import { Aside, Caption, DetailHead, GroupHead, Ico, LensSwitch, LinkRow, Meter, Option, Row, Tally, Today, jumpTop, playIcon, shuffle, useKeptSearch, useLocal, Verdict, useLive, useSwapped } from '../components/learn';
 import '../styles/stats.css';
 import '../styles/seduction.css';
 
@@ -237,7 +238,7 @@ function NameIt({ open }: { open: (x: Entry) => void }) {
   return (
     <section class="card lrn-card">
       <header class="lrn-card-head">
-        <h3 class="lrn-card-title">{t('Name it')}</h3>
+        <h2 class="lrn-card-title">{t('Name it')}</h2>
         <p key={round.x.id} class={dealt ? 'lrn-card-sub fade-arrive-soft' : 'lrn-card-sub'}>{t(ASK[round.x.kind])}</p>
       </header>
       <div class="lrn-quiz">
@@ -514,10 +515,10 @@ export function Seduction({ query: params }: { query: URLSearchParams }) {
   // a shared link to one entry shows just that entry, as a page
   const [solo] = useState(() => onSharedLink && open !== null);
   const [kind, setKind] = usePref<Kind>('seduction-kind', 'seducer', KIND_IDS);
-  const [group, setGroup] = useState('all');
+  const [group, setGroup] = usePref<string>('seduction-group', 'all', ['all', ...groupsOf(kind).map(([k]) => k)]);
   const [sort, setSort] = usePref<Sort>('seduction-sort', 'group', SORTS);
   const [lens, setLens] = usePref<Lens>('seduction-lens', 'player', LENSES);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useKeptSearch('seduction');
   const [seen, setSeen] = useLocal<Seen>('mm-seduction-seen', {});
   // counted at once, with Undo for a slip of the finger
   const addSeen = (id: string, k: 'on' | 'by') => {
@@ -575,7 +576,7 @@ export function Seduction({ query: params }: { query: URLSearchParams }) {
     <div class="page lrn-page seduction-page" style={{ '--accent': `var(--emo-${WORLD})` }}>
       <div class="journal-top lrn-top" style={{ '--sky': `var(--emo-${WORLD})` }}>
         <Sky world={WORLD} />
-        <PageHead title={t('Art of seduction')} back={onSharedLink ? undefined : () => goBack()} actions={<ShareButton onClick={() => setSharing({ path: 'seduction', title: t('Art of seduction') })} />} subtitle={t('Nine seducers, eighteen victims and 24 moves: the psychology and how to see them coming')} />
+        <PageHead title={t('Art of seduction')} back={onSharedLink ? undefined : () => goBack()} wheel={!onSharedLink} world={WORLD} actions={<ShareButton onClick={() => setSharing({ path: 'seduction', title: t('Art of seduction') })} />} subtitle={t('Nine seducers, eighteen victims and 24 moves: the psychology and how to see them coming')} />
         <div class="media-stats stats-figures">
           <span class="stat" style={{ '--i': 0 }}>
             <b>{COUNT.seducer}</b>
@@ -590,13 +591,10 @@ export function Seduction({ query: params }: { query: URLSearchParams }) {
             <small>{t('Moves in four phases')}</small>
           </span>
         </div>
-        <label class="search">
-          <Ico name="search" size={18} />
-          <input type="search" value={query} onInput={(e) => setQuery(e.currentTarget.value)} placeholder={search} aria-label={search} />
-        </label>
+        <SearchField value={query} onInput={setQuery} label={search} />
       </div>
 
-      <div class="lrn">
+      <div class={`lrn${query.trim() ? ' is-searching' : ''}`}>
         <div class="lrn-side">
           <Today
             kicker={today.kind === 'move' ? t('Move of the day') : today.kind === 'victim' ? t('Victim of the day') : t('Seducer of the day')}
@@ -611,7 +609,7 @@ export function Seduction({ query: params }: { query: URLSearchParams }) {
 
           <section class="card lrn-card">
             <header class="lrn-card-head">
-              <h3 class="lrn-card-title">{t('The arc of a seduction')}</h3>
+              <h2 class="lrn-card-title">{t('The arc of a seduction')}</h2>
               <p class="lrn-card-sub">{t('The 24 moves in their four phases')}</p>
             </header>
             <Arc open={openEntry} />
@@ -619,7 +617,7 @@ export function Seduction({ query: params }: { query: URLSearchParams }) {
 
           <section class="card lrn-card">
             <header class="lrn-card-head">
-              <h3 class="lrn-card-title">{t('Who falls for whom')}</h3>
+              <h2 class="lrn-card-title">{t('Who falls for whom')}</h2>
               <p class="lrn-card-sub">{t('Each seducer and the victims who suit them')}</p>
             </header>
             <Pairs open={openEntry} />
@@ -630,7 +628,7 @@ export function Seduction({ query: params }: { query: URLSearchParams }) {
           {!onSharedLink && (
             <section class="card lrn-card">
               <header class="lrn-card-head">
-                <h3 class="lrn-card-title">{t('The mind traps it springs')} <span class="lrn-count">{SPRUNG.length}</span></h3>
+                <h2 class="lrn-card-title">{t('The mind traps it springs')} <span class="lrn-count">{SPRUNG.length}</span></h2>
                 <p class="lrn-card-sub">{t('The biases the book leans on most, across {n} levers. Tap one to read it in Mind traps.', { n: LEVERS })}</p>
               </header>
               <ol class="ranked sd-sprung">
@@ -722,7 +720,7 @@ export function Seduction({ query: params }: { query: URLSearchParams }) {
               ))}
             </div>
             {!any && (
-              <div class="empty-note">
+              <div class="empty-note center">
                 <p>{t('Nothing matches that. Keep them in suspense, perhaps.')}</p>
                 <button class="btn btn-quiet" onClick={() => { setQuery(''); setGroup('all'); }}>{t('Clear filters')}</button>
               </div>

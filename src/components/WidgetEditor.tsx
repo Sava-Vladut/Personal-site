@@ -95,7 +95,7 @@ export function WidgetEditor({ open, onClose }: { open: boolean; onClose: () => 
           );
         })}
         <div class="we-foot">
-          <button class="btn btn-quiet" disabled={isDefault(layout)} onClick={() => { saveWidgets(defaultLayout()); toast(t('The feed is back to how it came')); }}>
+          <button class="btn btn-quiet" disabled={isDefault(layout)} onClick={() => { const was = layout; saveWidgets(defaultLayout()); toast(t('The feed is back to how it came'), { label: t('Undo'), run: () => saveWidgets(was) }); }}>
             <Icon name="restore" size={18} /> {t('Reset')}
           </button>
         </div>

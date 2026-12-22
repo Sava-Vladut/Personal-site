@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { memo } from 'preact/compat';
 import { usePref } from '../lib/prefs';
 import { EMOTION, coreOf, shortName } from '../data/emotions';
-import { dayLabel, formatDate, keyOf, longToday, rangeLabel, shortDate, timeLabel, todayKey } from '../lib/dates';
+import { dayLabel, formatDate, isDateKey, keyOf, longToday, rangeLabel, shortDate, timeLabel, todayKey } from '../lib/dates';
 import { keepOnLeave, kept, navigate } from '../lib/router';
-import { getEntries, useBooks, useEntries, usePeople, useReady, useSettings, useSongs, type Entry, type WebImage } from '../lib/store';
+import { getEntries, useBooks, useEntries, usePeople, useReady, toast, useSettings, useSongs, type Entry, type WebImage } from '../lib/store';
 import { booksOf } from '../lib/books';
 import { upcoming, whatsComing, whenLabel, type Upcoming } from '../lib/people';
 import { bodyOf, itemsOf, plainText } from '../lib/body';
 import { imageSrc } from '../lib/images';
 import type { Photo } from '../lib/photos';
 import { previewOf, stripMarkdown } from '../lib/markdown';
-import { haystack, warmSearch } from '../lib/search';
+import { finderOf, foundIn, haystack, warmSearch, wordsOf } from '../lib/search';
+import { useSearchKey } from '../lib/shortcuts';
 import { dayMood } from '../lib/mood';
 import { watchView } from '../lib/inView';
 import { BookChip, BookCover } from '../components/books';
@@ -29,6 +30,7 @@ import { WeatherMark, weatherOf } from '../components/weather';
 import { MiniMusic } from '../components/music';
 import { DayPicker, SongOfDay, useDayPick, type DayPick } from '../components/SongOfDay';
 import { PageHead } from '../components/PageHead';
+import { SearchField } from '../components/SearchField';
 import { WidgetEditor } from '../components/WidgetEditor';
 import { Unfold } from '../components/Unfold';
 import { RecapCard } from '../components/Recap';
@@ -46,16 +48,36 @@ import { Notices, useNews, type News } from '../components/Notices';
 /** How many days of the feed are drawn at first; scrolling near the end draws this many more. */
 const DAYS_PAGE = 20;
 
-export function Journal() {
+/** What the feed can be narrowed to while searching. */
+const ONLY = {
+  note: [t('Notes'), (e: Entry) => e.kind === 'note'],
+  checkin: [t('Check-ins'), (e: Entry) => e.kind === 'checkin'],
+  highlighted: [t('Highlighted'), (e: Entry) => e.highlighted],
+  pictures: [t('With pictures'), (e: Entry) => e.photos.length + e.images.length > 0],
+  public: [t('Public'), (e: Entry) => !!e.share],
+} satisfies Record<string, [string, (e: Entry) => boolean]>;
+type Only = keyof typeof ONLY;
+const ONLYS = Object.keys(ONLY) as Only[];
+
+/** The feed as it's left for another page. */
+interface Left { q: string; day: string | null; only: Only | null; upTo: number }
+/** The day a link opens the journal on (#/?day=2026-12-24). */
+const dayIn = (query?: URLSearchParams) => {
+  const d = query?.get('day');
+  return isDateKey(d) ? d : null;
+};
+
+export function Journal({ query }: { query?: URLSearchParams }) {
   const entries = useEntries();
   const people = usePeople();
   const ready = useReady();
   // back from a note, the feed is as it was left: the same search, the same day, as far down
-  const [was] = useState(() => kept<{ q: string; day: string | null; upTo: number }>('journal'));
+  const [was] = useState(() => kept<Left>('journal'));
   const [q, setQ] = useState(was.q ?? '');
-  const [searching, setSearching] = useState(!!was.q);
+  const [searching, setSearching] = useState(!!was.q || !!was.only);
+  const [only, setOnly] = useState<Only | null>(was.only ?? null);
   const [calOpen, setCalOpen] = usePref<boolean>('journal-calendar', false);
-  const [day, setDay] = useState<string | null>(was.day ?? null);
+  const [day, setDay] = useState<string | null>(was.day !== undefined ? was.day : dayIn(query));
   const [editing, setEditing] = useState(false);
   const widgets = useWidgets();
   const compact = useSettings().density === 'compact';
@@ -75,10 +97,11 @@ export function Journal() {
   // the notes are read for search while its bar unfolds, so the first key typed doesn't wait for all of them
   useEffect(() => (searching ? warmSearch(entries) : undefined), [searching, entries]);
   const shown = useMemo(() => {
-    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const words = wordsOf(q);
     const names = new Map(people.map((p) => [p.id, p.name.toLowerCase()]));
     return entries.filter((e) => {
       if (day && !(e.date === day || (e.dateEnd && e.date <= day && day <= e.dateEnd))) return false;
+      if (only && !ONLY[only][1](e)) return false;
       if (words.length) {
         const hay = haystack(e);
         const who = e.people.length ? e.people.map((id) => names.get(id) ?? '').join(' ') : '';
@@ -86,7 +109,10 @@ export function Journal() {
       }
       return true;
     });
-  }, [entries, people, q, day]);
+  }, [entries, people, q, day, only]);
+  const find = useMemo(() => finderOf(q), [q]);
+  // only the ones there's something for
+  const onlys = useMemo(() => ONLYS.filter((k) => entries.some(ONLY[k][1])), [entries]);
 
   // a year's recap stands above everything, the newest year first; every highlighted note's thread runs into it
   const recaps = useMemo(() => shown.filter((e) => e.recap).sort((a, b) => b.recap! - a.recap!), [shown]);
@@ -104,15 +130,55 @@ export function Journal() {
 
   // Only the newest days are drawn; the rest come in as you scroll toward them, so a long journal opens (and saves) quickly.
   const [upTo, setUpTo] = useState(Math.max(DAYS_PAGE, was.upTo ?? 0));
-  const filter = useRef({ q, day });
+  const filter = useRef({ q, day, only });
   useEffect(() => {
-    if (filter.current.q === q && filter.current.day === day) return; // not as it comes back
-    filter.current = { q, day };
+    if (filter.current.q === q && filter.current.day === day && filter.current.only === only) return; // not as it comes back
+    filter.current = { q, day, only };
     setUpTo(DAYS_PAGE);
-  }, [q, day]);
-  const now = useRef({ q, day, upTo });
-  now.current = { q, day, upTo };
+  }, [q, day, only]);
+  const now = useRef<Left>({ q, day, only, upTo });
+  now.current = { q, day, only, upTo };
   useEffect(() => keepOnLeave(() => ({ journal: now.current })), []);
+  // a link to a day from the journal itself (or back from one): the page stays, showing that day, or the feed as it was
+  const opened = useRef(query);
+  useEffect(() => {
+    if (opened.current === query) return;
+    opened.current = query;
+    const k = kept<Left>('journal');
+    const next = { q: k.q ?? '', only: k.only ?? null, day: k.day !== undefined ? k.day : dayIn(query) };
+    filter.current = next;
+    setQ(next.q);
+    setOnly(next.only);
+    setDay(next.day);
+    setSearching(!!next.q || !!next.only);
+    setUpTo(Math.max(DAYS_PAGE, k.upTo ?? 0));
+    const y = history.state?.mmY ?? 0;
+    requestAnimationFrame(() => scrollTo(0, y));
+  }, [query]);
+  // all the days again: the address stops naming one, so a reload doesn't bring it back
+  useEffect(() => {
+    if (!day && dayIn(query) && /[?&]day=/.test(location.hash)) history.replaceState(history.state, '', '#/');
+  }, [day]);
+
+  // the search field is put in as its bar unfolds: opened by hand it takes the cursor, come back to it doesn't
+  const wantsFocus = useRef(false);
+  const field = useRef<HTMLInputElement | null>(null);
+  const fieldRef = useCallback((el: HTMLInputElement | null) => {
+    field.current = el;
+    if (el && wantsFocus.current) el.focus({ preventScroll: true });
+    wantsFocus.current = false;
+  }, []);
+  const openSearch = () => {
+    if (searching && field.current) return (field.current.focus(), field.current.select());
+    wantsFocus.current = true;
+    setSearching(true);
+  };
+  const closeSearch = () => {
+    setSearching(false);
+    setQ('');
+    setOnly(null);
+  };
+  useSearchKey(openSearch);
   const hasMore = groups.length > upTo;
   const moreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -124,7 +190,7 @@ export function Journal() {
     return () => io.disconnect();
   }, [hasMore, upTo]);
 
-  const filtering = !!q.trim() || !!day;
+  const filtering = !!q.trim() || !!day || !!only;
   // the sky takes the colour of the world you last checked in with today
   const today = todayKey();
   const mood = entries.find((e) => e.kind === 'checkin' && e.date === today && e.emotions.length);
@@ -147,7 +213,7 @@ export function Journal() {
   }, []);
 
   // what moves the highlighted notes' threads: which are shown, how many days are drawn, how they're laid out
-  const lit = shown.filter((e) => e.highlighted && !e.recap).map((e) => e.id).join() + `|${recaps.map((e) => e.id + e.updated).join()}|${upTo}|${compact}|${searching}|${calOpen}`;
+  const lit = shown.filter((e) => e.highlighted && !e.recap).map((e) => e.id).join() + `|${recaps.map((e) => e.id + e.updated).join()}|${upTo}|${compact}|${searching}|${calOpen}|${q}`;
   // highlighted notes in days the feed hasn't drawn yet: their threads rise from its end
   const waiting = useMemo(() => groups.slice(upTo).flatMap(([, list]) => list.filter((e) => e.highlighted).map(hueOf)), [groups, upTo]);
 
@@ -163,7 +229,7 @@ export function Journal() {
         stack wheel world={world}
         actions={<>
           {/* searching and the calendar belong to the feed, so they live here; everywhere else is on the wheel */}
-          <button class="icon-btn" aria-pressed={searching} aria-label={t('Search')} title={t('Search')} onClick={() => { setSearching(!searching); if (searching) setQ(''); }}>
+          <button class="icon-btn" aria-pressed={searching} aria-label={t('Search')} title={t('Search')} onClick={searching ? closeSearch : openSearch}>
             <Icon name="search" />
           </button>
           <button class="icon-btn" aria-pressed={calOpen} aria-label={t('Calendar')} title={t('Calendar')} onClick={() => { setCalOpen(!calOpen); if (calOpen) setDay(null); }}>
@@ -176,10 +242,14 @@ export function Journal() {
       />
 
       <Unfold open={searching}>
-        <label class="search">
-          <Icon name="search" size={18} />
-          <input type="search" autoFocus={!was.q} enterKeyHint="search" onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && e.currentTarget.blur()} placeholder={t('Search notes, feelings, people, songs and books')} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={t('Search notes')} />
-        </label>
+        <SearchField value={q} onInput={setQ} inputRef={fieldRef} label={t('Search notes')} placeholder={t('Search notes, feelings, people, songs and books')} />
+        {onlys.length > 1 && (
+          <div class="chips scroll-x journal-only" role="group" aria-label={t('Show only')}>
+            <button class="chip" aria-pressed={!only} onClick={() => setOnly(null)}>{t('All')}</button>
+            {onlys.map((k) => <button key={k} class="chip" aria-pressed={only === k} onClick={() => setOnly(only === k ? null : k)}>{ONLY[k][0]}</button>)}
+          </div>
+        )}
+        <p class="filter-note journal-found" role="status">{(q.trim() || only) && shown.length ? count(shown.length, 'entry', 'entries') : ''}</p>
       </Unfold>
 
       <Unfold open={calOpen}>
@@ -235,21 +305,21 @@ export function Journal() {
       )}
       {ready && !!entries.length && !shown.length && (
         <div class="empty-note center">
-          <p>{t('Nothing matches these filters.')}</p>
-          <button class="btn btn-quiet" onClick={() => { setQ(''); setDay(null); }}>{t('Clear filters')}</button>
+          <p>{day || only ? t('Nothing matches these filters.') : t('Nothing matches “{q}”.', { q: q.trim() })}</p>
+          <button class="btn btn-quiet" onClick={() => { setQ(''); setDay(null); setOnly(null); }}>{day || only ? t('Clear filters') : t('Clear search')}</button>
         </div>
       )}
 
       {recaps.length > 0 && (
         <section class="day recap-section">
-          <h2 class="day-label"><Icon name="sparkles" size={13} /> {t('Your year')}</h2>
+          <h2 class="day-label"><Icon name="sparkles" size={14} /> {t('Your year')}</h2>
           {recaps.map((e) => <RecapCard key={e.id} e={e} />)}
         </section>
       )}
       {pinned.length > 0 && (
-        <Pinned list={pinned} compact={compact} />
+        <Pinned list={pinned} compact={compact} find={find} />
       )}
-      {groups.slice(0, upTo).map(([date, list]) => <Day key={date} date={date} list={list} compact={compact} />)}
+      {groups.slice(0, upTo).map(([date, list]) => <Day key={date} date={date} list={list} compact={compact} find={find} />)}
       {hasMore && <div ref={moreRef} class="feed-more" aria-hidden="true" />}
     </div>
   );
@@ -286,13 +356,13 @@ const stagger = (n: number) => n % 1300;
  * line of what it was like, a ribbon under it holds the day's colours at the hours they were felt, and a
  * soft cloud of those colours drifts behind the entries while the day is on screen.
  */
-type DayProps = { date: string; list: Entry[]; compact: boolean };
+type DayProps = { date: string; list: Entry[]; compact: boolean; find: RegExp | null };
 /** A day is drawn again only when one of its entries changed: saving a note leaves every other entry the same object. */
 const sameDay = (a: DayProps, b: DayProps) =>
-  a.date === b.date && a.compact === b.compact && a.list.length === b.list.length && a.list.every((e, i) => e === b.list[i]);
+  a.date === b.date && a.compact === b.compact && a.find === b.find && a.list.length === b.list.length && a.list.every((e, i) => e === b.list[i]);
 const Day = memo(DayOf, sameDay);
 
-function DayOf({ date, list, compact }: DayProps) {
+function DayOf({ date, list, compact, find }: DayProps) {
   const mood = useMemo(() => dayMood(list), [list]);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -310,29 +380,30 @@ function DayOf({ date, list, compact }: DayProps) {
         {mood && <span class="day-mood">{mood.word}</span>}
         {mood && <i class="day-ribbon" style={{ background: mood.ribbon }} aria-hidden="true" />}
       </h2>
-      <Entries list={list} compact={compact} />
+      <Entries list={list} compact={compact} find={find} />
     </section>
   );
 }
 
 /** The pinned notes, under the date; the first pin makes it appear. */
-function Pinned({ list, compact }: { list: Entry[]; compact: boolean }) {
+function Pinned({ list, compact, find }: { list: Entry[]; compact: boolean; find: RegExp | null }) {
   const arrives = useArrives();
   return (
     <section class={`day pinned ${arrives}`}>
-      <h2 class="day-label"><Icon name="pin" size={13} /> {t('Pinned')}</h2>
-      <Entries list={list} compact={compact} dated />
+      <h2 class="day-label"><Icon name="pin" size={14} /> {t('Pinned')}</h2>
+      <Entries list={list} compact={compact} find={find} dated />
     </section>
   );
 }
 
 type Item = { run: Entry[] } | { one: Entry };
 
-function Entries({ list, compact, dated }: { list: Entry[]; compact: boolean; dated?: boolean }) {
+function Entries({ list, compact, find, dated }: { list: Entry[]; compact: boolean; find: RegExp | null; dated?: boolean }) {
   const items: Item[] = [];
   for (const e of list) {
     const last = items[items.length - 1];
-    if (e.kind !== 'checkin') items.push({ one: e });
+    // (found by a search, a check-in shows itself rather than folding in with others)
+    if (e.kind !== 'checkin' || find) items.push({ one: e });
     else if (last && 'run' in last) last.run.push(e);
     else if (last && 'one' in last && last.one.kind === 'checkin') items[items.length - 1] = { run: [last.one, e] };
     else items.push({ one: e });
@@ -344,13 +415,22 @@ function Entries({ list, compact, dated }: { list: Entry[]; compact: boolean; da
           <CheckInRun key={'run:' + it.run[0].id} list={it.run} />
         ) : (
           <Swipe key={it.one.id} e={it.one}>
-            {it.one.kind === 'checkin' ? <CheckInRow e={it.one} /> : compact ? <NoteRow e={it.one} dated={dated} /> : <NoteCard e={it.one} dated={dated} />}
+            {it.one.kind === 'checkin' ? <CheckInRow e={it.one} find={find} /> : compact ? <NoteRow e={it.one} dated={dated} find={find} /> : <NoteCard e={it.one} dated={dated} find={find} />}
           </Swipe>
         ),
       )}
     </div>
   );
 }
+
+/** Words with what the search found marked in them. */
+const marked = (text: string, find?: RegExp | null) =>
+  // (split by a pattern in brackets: every second piece is a find)
+  find ? text.split(find).map((s, i) => (i % 2 ? <mark key={i} class="found">{s}</mark> : s)) : text;
+
+/** What of its text a found note shows; nothing when the find is in its first line, which already stands as its title. */
+const bodyFind = (e: Entry, heading: string, find?: RegExp | null) =>
+  find && (e.title.trim() || !find.test(heading)) ? foundIn(e, find) : '';
 
 /** Back-to-back check-ins folded into one line; tap to unfold them. */
 function CheckInRun({ list }: { list: Entry[] }) {
@@ -482,10 +562,13 @@ function JournalSongPicker({ picker }: { picker: DayPick }) {
   return <DayPicker songs={songs} picker={picker} />;
 }
 
-/** A day from a year (or more) ago, on today's date: how it felt, and a tap away from what you wrote. */
+/** This date a year (or more) ago: how it felt, and a tap away from what you wrote. With several years of it, the arrows go through them. */
 function OnThisDay({ byDay, onOpen }: { byDay: Map<string, Entry[]>; onOpen: (day: string) => void }) {
   const today = todayKey();
-  const date = [...byDay.keys()].filter((k) => k < today && k.slice(5) === today.slice(5)).sort().pop();
+  const dates = useMemo(() => [...byDay.keys()].filter((k) => k < today && k.slice(5) === today.slice(5)).sort().reverse(), [byDay, today]);
+  const [back, setBack] = useState(0); // how many of those years back from the latest
+  const at = Math.min(back, dates.length - 1);
+  const date = dates[at];
   const list = date ? byDay.get(date)! : null;
   const mood = useMemo(() => (list ? dayMood(list) : null), [list]);
   if (!date || !list) return null;
@@ -502,8 +585,14 @@ function OnThisDay({ byDay, onOpen }: { byDay: Map<string, Entry[]>; onOpen: (da
             <span class="book-row-title">{years === 1 ? t('A year ago today') : t('{span} ago today', { span: count(years, 'year', 'years') })}</span>
             <span class="book-row-sub">{[mood?.word, title].filter(Boolean).join(' · ') || count(list.length, 'entry', 'entries')}</span>
           </span>
-          <Icon name="chevron-right" size={16} />
+          {dates.length < 2 && <Icon name="chevron-right" size={16} />}
         </button>
+        {dates.length > 1 && (
+          <>
+            <button class="icon-btn small" disabled={at === dates.length - 1} onClick={() => setBack(at + 1)} aria-label={t('Earlier year')} title={t('Earlier year')}><Icon name="chevron-left" size={16} /></button>
+            <button class="icon-btn small" disabled={!at} onClick={() => setBack(at - 1)} aria-label={t('Later year')} title={t('Later year')}><Icon name="chevron-right" size={16} /></button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -532,9 +621,15 @@ function ComingUp({ within, max }: { within: number; max: number }) {
     setTimeout(() => hide(u), 240);
   };
   const hide = (u: Upcoming) => {
-    const keep = new Set(list.map(occurrence));
     // only this year's ones are worth remembering; older ones have passed
-    const next = [...hidden.filter((k) => keep.has(k) || k.slice(-10) >= todayKey()), occurrence(u)];
+    // (as kept, not as drawn: two put away together would lose the first)
+    keep([...seen().filter((k) => k.slice(-10) >= todayKey()), occurrence(u)]);
+    toast(t('Put away until next year'), { label: t('Undo'), run: () => {
+      setLeaving((l) => l.filter((k) => k !== occurrence(u)));
+      keep(seen().filter((k) => k !== occurrence(u)));
+    } });
+  };
+  const keep = (next: string[]) => {
     try { localStorage.setItem(DISMISSED, JSON.stringify(next)); } catch {}
     setHidden(next);
   };
@@ -654,11 +749,13 @@ const skyOf = (worlds: string[]) => (worlds.length ? [worlds[0], worlds[1] ?? wo
 /** How many squares a card's pictures take at most (the last one a +N when there are more). */
 const THUMBS = 5;
 
-export function NoteCard({ e, dated }: { e: Entry; dated?: boolean }) {
+/** `find`: what a search is looking for, marked in the card, which then shows the part of the note that has it. */
+export function NoteCard({ e, dated, find }: { e: Entry; dated?: boolean; find?: RegExp | null }) {
   const byId = usePeopleById();
   const shelf = useBooks();
   const books = booksOf(e, shelf).map((id) => shelf.find((b) => b.id === id)!).filter(Boolean);
   const { heading, preview, pictures } = cardOf(e);
+  const found = bodyFind(e, heading, find);
   const people = e.people.map((id) => byId.get(id)!).filter(Boolean);
   const hold = useHold(e, () => navigate('note/' + e.id));
   // every picture a small square at the card's foot, the first few, then how many more
@@ -675,14 +772,14 @@ export function NoteCard({ e, dated }: { e: Entry; dated?: boolean }) {
       <div class="note-top">
         {e.icon && <span class="note-icon"><NoteIcon id={e.icon} size={22} /></span>}
         <div class="note-main">
-          <div class="note-title">{heading || t('Untitled')}</div>
+          <div class="note-title">{heading ? marked(heading, find) : t('Untitled')}</div>
           <div class="note-when">
             {e.dateEnd ? rangeLabel(e.date, e.dateEnd) : dated ? `${shortDate(e.date)} · ${timeLabel(e.time)}` : timeLabel(e.time)}
             {w && <> · <WeatherMark w={w} /></>}
           </div>
         </div>
       </div>
-      {preview && <p class="note-text" style={{ '--lines': linesOf(e) }}>{preview}</p>}
+      {(found || preview) && <p class="note-text" style={{ '--lines': linesOf(e) }}>{marked(found || preview, find)}</p>}
       {(e.emotions.length > 0 || strip > 0 || e.music.length > 0 || people.length > 0 || books.length > 0 || !!e.place?.name || !!e.share) && (
         <div class="note-foot">
           <div class="note-emos">
@@ -720,7 +817,7 @@ export function NoteCard({ e, dated }: { e: Entry; dated?: boolean }) {
 }
 
 /** A note as one line, for the compact journal. */
-export function NoteRow({ e, dated }: { e: Entry; dated?: boolean }) {
+export function NoteRow({ e, dated, find }: { e: Entry; dated?: boolean; find?: RegExp | null }) {
   const { heading, preview } = previewOf(plainText(e.text), e.title, 120);
   const worlds = [...new Set(e.emotions.map((id) => coreOf(id).id))].slice(0, 3);
   const pictures = e.photos.length + e.images.length;
@@ -728,8 +825,8 @@ export function NoteRow({ e, dated }: { e: Entry; dated?: boolean }) {
   return (
     <button class={`note-row${e.highlighted ? ' highlighted' : ''}`} style={e.highlighted ? highlightOf(worlds) : undefined} {...hold}>
       <span class="row-icon">{e.icon ? <NoteIcon id={e.icon} size={18} /> : <Icon name="notebook" size={18} />}</span>
-      <span class="row-title">{heading || t('Untitled')}</span>
-      <span class="row-text">{preview.replace(/\n+/g, ' · ')}</span>
+      <span class="row-title">{heading ? marked(heading, find) : t('Untitled')}</span>
+      <span class="row-text">{marked((bodyFind(e, heading, find) || preview).replace(/\n+/g, ' · '), find)}</span>
       <span class="row-marks">
         {worlds.map((c, i) => <Sprite core={c} size={12} idle="view" delay={stagger(e.time) + i * 380} />)}
         {pictures > 0 && <Icon name="photo" size={14} />}
@@ -740,7 +837,7 @@ export function NoteRow({ e, dated }: { e: Entry; dated?: boolean }) {
   );
 }
 
-export function CheckInRow({ e }: { e: Entry }) {
+export function CheckInRow({ e, find }: { e: Entry; find?: RegExp | null }) {
   const byId = usePeopleById();
   const id = e.emotions[0];
   const em = id ? EMOTION[id] : null;
@@ -751,7 +848,7 @@ export function CheckInRow({ e }: { e: Entry }) {
     <button class="checkin" style={em ? { '--c': `var(--emo-${em.core})`, '--k': e.intensity } : undefined} {...hold}>
       {em ? <Sprite core={em.core} size={16} idle="view" delay={stagger(e.time)} /> : <span />}
       <span class="checkin-name">{em ? (em.depth === 0 ? shortName(em.id) : em.name) : t('Check-in')}</span>
-      <span class="checkin-meta">{[em && em.depth > 0 ? shortName(em.core) : '', people.length ? t('thinking of {names}', { names: people.join(', ') }) : '', e.music[0] ? t('listening to {title}', { title: e.music[0].title }) : '', stripMarkdown(plainText(e.text)).trim().slice(0, 60)].filter(Boolean).join(' · ')}</span>
+      <span class="checkin-meta">{marked([em && em.depth > 0 ? shortName(em.core) : '', people.length ? t('thinking of {names}', { names: people.join(', ') }) : '', e.music[0] ? t('listening to {title}', { title: e.music[0].title }) : '', (find && foundIn(e, find)) || stripMarkdown(plainText(e.text)).trim().slice(0, 60)].filter(Boolean).join(' · '), find)}</span>
       <span class="checkin-time">{w && <WeatherMark w={w} />}{timeLabel(e.time)}</span>
     </button>
   );

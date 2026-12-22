@@ -13,6 +13,7 @@ import { syncPlaylists } from '../lib/playlistSync';
 import { CountUp } from './charts';
 import { Icon } from './icons';
 import { MusicEmbed, MusicThing, musicSub } from './music';
+import { SearchField } from './SearchField';
 import { Sheet } from './Sheet';
 import { noun, t } from '../lib/i18n';
 import '../styles/sotd.css';
@@ -60,13 +61,14 @@ export function useDayPick(): DayPick {
   const pick = async (s: Song | null, day: string) => {
     if (busy) return;
     setBusy(true);
-    // what the day had, so clearing it can be undone
+    // what the day had, so clearing or changing it can be undone
     const was = songOfDay(getSongs(), day);
     try {
       await pickSongOfDay(s, day);
       haptic(14);
       setPicking(null);
-      if (s) toast(day === todayKey() ? t('{title} is today’s song', { title: s.music.title }) : t('{title} is the song of {day}', { title: s.music.title, day: dayLabel(day) }));
+      // one put in another's place can go back to it
+      if (s) toast(day === todayKey() ? t('{title} is today’s song', { title: s.music.title }) : t('{title} is the song of {day}', { title: s.music.title, day: dayLabel(day) }), was && was.id !== s.id ? { label: t('Undo'), run: () => pickSongOfDay(was, day) } : undefined);
       else if (was) toast(day === todayKey() ? t('Today’s song cleared') : t('Song of {day} cleared', { day: dayLabel(day) }), { label: t('Undo'), run: () => pickSongOfDay(was, day) });
     } catch {
       toast(t('Couldn’t save this music. Try again.'));
@@ -227,10 +229,7 @@ export function DayPicker({ songs, picker }: { songs: Song[]; picker: DayPick })
       tall
       footer={current && day ? <button class="btn btn-quiet danger" disabled={busy} onClick={() => { setQ(''); void pick(null, day); }}><Icon name="x" size={18} /> {t('Clear this day')}</button> : undefined}
     >
-      <label class="search">
-        <Icon name="search" size={18} />
-        <input type="search" placeholder={t('Search your music')} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={t('Search your music')} />
-      </label>
+      <SearchField value={q} onInput={setQ} label={t('Search your music')} />
       {live && !q.trim() && (
         <div class="sotd-live fade-arrive-soft">
           <span class="section-label"><span class={`eq${live.playing ? ' is-on' : ''}`} aria-hidden="true"><i /><i /><i /><i /></span>{live.playing ? t('Playing now') : t('Paused')}</span>
@@ -256,8 +255,13 @@ export function DayPicker({ songs, picker }: { songs: Song[]; picker: DayPick })
           </button>
         ))}
         {paged.more && <div ref={paged.ref} class="feed-more" aria-hidden="true" />}
-        {!shown.length && <p class="empty-note center">{t('No music matches.')}</p>}
       </div>
+      {!shown.length && (
+        <div class="empty-note center">
+          <p>{t('No music matches.')}</p>
+          {q.trim() && <button class="btn btn-quiet" onClick={() => setQ('')}>{t('Clear search')}</button>}
+        </div>
+      )}
     </Sheet>
   );
 }

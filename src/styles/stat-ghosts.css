@@ -1,0 +1,5 @@
+/* A stats page before its numbers are in (components/StatGhosts.tsx): the shapes of its cards and tiles. */
+.sg-card { height: 260px; border-radius: var(--r-l); }
+.sg-tile { height: 98px; border-radius: var(--r-m); }
+.sg-cards { display: grid; gap: 12px; }
+@media (min-width: 1024px) { .sg-cards:not(.wide) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

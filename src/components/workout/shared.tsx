@@ -87,6 +87,8 @@ export function useDraft<T>(first: T, save: (x: T) => Promise<unknown>, keep: (x
   const now = useRef(first);
   const pending = useRef(false);
   const timer = useRef<number>(0);
+  const mounted = useRef(true);
+  const dropped = useRef(false);
   const flush = () => {
     clearTimeout(timer.current);
     if (!pending.current) return;
@@ -96,6 +98,9 @@ export function useDraft<T>(first: T, save: (x: T) => Promise<unknown>, keep: (x
   const flushRef = useRef(flush);
   flushRef.current = flush;
   const update = (change: (x: T) => T) => {
+    // an Undo tapped once it's finished or thrown away and gone from the page: saving the draft now would bring it back as it was
+    if (dropped.current && !mounted.current) return;
+    dropped.current = false;
     now.current = change(now.current);
     setDraft(now.current);
     pending.current = true;
@@ -104,10 +109,12 @@ export function useDraft<T>(first: T, save: (x: T) => Promise<unknown>, keep: (x
   };
   /** Forgets what's waiting to be saved: the draft is being finished or thrown away. */
   const drop = () => {
+    dropped.current = true;
     clearTimeout(timer.current);
     pending.current = false;
   };
   useEffect(() => {
+    mounted.current = true;
     const hidden = () => document.visibilityState === 'hidden' && flushRef.current();
     const leave = () => flushRef.current();
     document.addEventListener('visibilitychange', hidden);
@@ -115,6 +122,7 @@ export function useDraft<T>(first: T, save: (x: T) => Promise<unknown>, keep: (x
     return () => {
       document.removeEventListener('visibilitychange', hidden);
       removeEventListener('pagehide', leave);
+      mounted.current = false;
       flushRef.current();
     };
   }, []);
@@ -327,6 +335,26 @@ function partOfDay(ms: number) {
 export type Source = Pick<Routine, 'name' | 'icon' | 'target' | 'items'> & { id?: string | null };
 
 /**
+ * Says a workout going on was thrown away, with Undo: it goes on where it was. One started since makes way for it while
+ * nothing in it is done yet; only one goes at a time, so otherwise that one stays.
+ */
+export function toastDiscarded(w: Workout) {
+  toast(t('Workout discarded'), {
+    label: t('Undo'),
+    run: async () => {
+      const other = getWorkouts().find((x) => x.end === null && x.id !== w.id);
+      if (other?.items.some((it) => it.sets.some((s) => s.done))) return toast(t('Another workout is going now, so this one can’t come back.'));
+      try {
+        await saveWorkout(w);
+        if (other) await deleteWorkout(other.id);
+      } catch {
+        toast(t('Couldn’t save the workout. Try again.'));
+      }
+    },
+  });
+}
+
+/**
  * Starts a workout, empty or from a plan or a past workout (its exercises and sets to tick off, and the power it asks
  * for), at today's body weight. Only one goes at a time: if one is already going, it asks before throwing that one away.
  * False if it didn't.
@@ -336,7 +364,8 @@ export async function startWorkout(plan: Source | null, bw: number) {
   if (going) {
     const yes = await ask({ title: t('A workout is already going'), text: t('Starting a new one throws that one away, with its sets.'), ok: t('Discard it and start'), danger: true });
     if (!yes) return false;
-    await deleteWorkout(going.id);
+    const removed = await deleteWorkout(going.id);
+    if (removed) toastDiscarded(removed);
   }
   const now = Date.now();
   const streak = streakOf(getWorkouts(), now), behind = behindOf(getWorkouts(), now);
@@ -561,8 +590,18 @@ export function itemActions<T extends { items: Item[] }>(items: Item[], update: 
     /** Adds exercises at the end, or puts the first in place of the one at `at` (keeping its rest and note). */
     add(moves: Move[], at: number | null) {
       const was = at === null ? undefined : items[at];
-      if (was) setItem(at!, { ...itemOf(moves[0], ghosts.get(moves[0].id), live), rest: was.rest, note: was.note });
-      else setItems((list) => [...list, ...moves.map((m) => itemOf(m, ghosts.get(m.id), live))].slice(0, MAX_ITEMS));
+      if (was) {
+        const now = { ...itemOf(moves[0], ghosts.get(moves[0].id), live), rest: was.rest, note: was.note };
+        setItem(at!, now);
+        // the old one back in its place (or at the end, once the new one is gone), unless it's already there
+        toast(t('Replaced {name}', { name: was.move.name }), {
+          label: t('Undo'),
+          run: () => setItems((list) => {
+            const i = list[at!]?.move.id === now.move.id ? at! : list.findIndex((x) => x.move.id === now.move.id);
+            return i < 0 ? [...list, was] : list.map((x, j) => (j === i ? was : x));
+          }),
+        });
+      } else setItems((list) => [...list, ...moves.map((m) => itemOf(m, ghosts.get(m.id), live))].slice(0, MAX_ITEMS));
     },
     addSet(i: number) {
       const it = items[i];

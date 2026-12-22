@@ -161,7 +161,11 @@
   font: var(--w-bold) var(--text-2xl)/1 var(--sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
 .wo-weigh-unit { font-size: var(--text-m); font-weight: var(--w-bold); color: var(--ink-3); }
-.wo-weigh-row { min-height: var(--h-m); padding-block: 10px; }
+.wo-weigh-row { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
+.wo-weigh-row + .wo-weigh-row { border-top: 1px solid var(--line); }
+.wo-weigh-row > .list-row { flex: 1; min-width: 0; min-height: var(--h-m); padding-block: 10px; }
+.wo-weigh-row > .list-row[aria-pressed='true'] { color: color-mix(in oklab, var(--accent) 72%, var(--ink)); font-weight: var(--w-bold); }
+.wo-weigh-row > .icon-btn { color: var(--ink-3); }
 .wo-weigh-row b { font-variant-numeric: tabular-nums; }
 
 /* ---------- how power works ---------- */

@@ -78,8 +78,8 @@ export function PlanEditor({ id }: { id: string }) {
 
   // under the exercises on a phone (staying in reach as you scroll), under the summary in the side panel on a wide screen
   const startBtn = (
-    <button class="btn btn-primary wo-wide wo-start pw-sheen" onClick={start} disabled={!r.items.length}>
-      <Icon name="player-play" size={18} />
+    <button class="wo-next-go wo-wide wo-start pw-sheen" onClick={start} disabled={!r.items.length}>
+      <Icon name="player-play" size={18} stroke={2.25} />
       {t('Start this workout')}
     </button>
   );

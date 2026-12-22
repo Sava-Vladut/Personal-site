@@ -35,6 +35,17 @@
   .side-add .nav-new { overflow: hidden; }
   .side-add .nav-plus, .side-add .nav-new-label { position: relative; z-index: 2; }
 
+  /* find anything: a quiet field-like button under New */
+  .side-find {
+    display: flex; align-items: center; gap: 8px; flex: none; width: 100%; height: var(--h-m); margin-top: -8px; padding: 0 12px; border-radius: var(--r-m);
+    background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-3); font-size: var(--text-m); text-align: left;
+    transition: color var(--dur-1), box-shadow var(--dur-1), scale var(--dur-3) var(--spring);
+  }
+  .side-find:active { scale: 0.98; }
+  @media (hover: hover) { .side-find:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); } }
+  .side-find span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-find kbd { font: var(--w-medium) var(--text-xs)/1 var(--sans); color: var(--ink-3); }
+
   /* the New button's sky: pastel clouds and letters over the button, the letters lit to match its colours (Sky.tsx reads --ink and --surface from here) */
   .nav-new-sky {
     --ink: #ffffff; --surface: #1a1a19;
@@ -109,8 +120,7 @@
     border: 1px solid var(--line); border-radius: var(--r-l);
   }
 
-  .toasts, .route-note ~ .toasts, .route-person ~ .toasts { left: calc(50% + var(--side-w) / 2); bottom: 22px; }
-  .route-note ~ .toasts, .route-person ~ .toasts { bottom: 74px; }
+  .toasts, .app.app ~ .toasts { left: calc(50% + var(--side-w) / 2); bottom: 22px; }
   /* a note's toolbar is the ribbon at the top, so its toasts only clear the status bar at the bottom (html: ahead of
      the phone's toolbar rule in ribbon.css, which loads later) */
   html .app.route-note ~ .toasts { bottom: calc(var(--status-h, 30px) + 16px); }
@@ -154,9 +164,7 @@
 
   /* ---------- settings: sections in two columns ---------- */
 
-  .route-settings .page { max-width: 1040px; column-count: 2; column-gap: 32px; }
-  .route-settings .page > :is(.page-head, .version, .credit) { column-span: all; }
-  .route-settings .page > .section { break-inside: avoid; margin: 0 0 26px; }
+  .route-settings .page { max-width: 1040px; } /* its two columns are in settings.css */
 
   /* the brain stays a picture, not a wall: on Stats */
   .stats-page .brain-stage { max-width: 720px; margin-inline: auto; }

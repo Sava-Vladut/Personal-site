@@ -150,7 +150,7 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--surface-2);
 
 /* overflow-x: clip keeps any stray wide content from making the whole page scroll sideways (unlike hidden, it doesn't break sticky) */
 .app { min-height: 100dvh; overflow-x: clip; padding-bottom: calc(var(--nav-h) + var(--safe-b) + 28px); }
-.app.route-note, .app.route-person, .app.route-settings { padding-bottom: calc(var(--safe-b) + 40px); }
+.app:is(.route-note, .route-person, .route-book, .route-song, .route-repo, .route-settings) { padding-bottom: calc(var(--safe-b) + 40px); }
 .page {
   max-width: 640px;
   margin: 0 auto;
@@ -241,9 +241,18 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--surface-2);
 @media (hover: hover) { .icon-btn:hover { background: var(--surface-2); color: var(--ink); } }
 .icon-btn.small { width: var(--h-s); height: var(--h-s); }
 
+/* the 34px controls keep their look but take a finger's 44px (design.md, Ease of use). In :where, so any rule that
+   places one of these itself, or draws with its ::before, still wins. */
+@media (pointer: coarse) {
+  :where(.btn-s, .chip, .icon-btn.small) { position: relative; }
+  :where(.btn-s, .chip, .icon-btn.small)::before { content: ''; position: absolute; inset: -5px 0; }
+}
+
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .chips.scroll-x { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
 .chips.scroll-x::-webkit-scrollbar { display: none; }
+/* a row that scrolls clips what leaves it: room for its chips' taller tap area */
+@media (pointer: coarse) and (max-width: 1023.98px) { .chips.scroll-x { padding-block: 5px; overflow-y: hidden; } }
 .chip {
   flex: none; display: inline-flex; align-items: center; gap: 6px;
   height: var(--h-s); padding: 0 14px; border-radius: var(--r-pill);
@@ -284,6 +293,9 @@ textarea.input { padding: 11px 14px; resize: none; line-height: 1.5; }
 }
 .search input { flex: 1; min-width: 0; border: 0; background: none; font-size: 16px; color: var(--ink); outline: none; }
 .search input::-webkit-search-cancel-button { filter: grayscale(1); }
+/* SearchField.tsx brings its own ✕ */
+.search:has(> .search-clear) input::-webkit-search-cancel-button { display: none; }
+.search-clear { margin-right: -8px; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
 
@@ -1060,7 +1072,8 @@ html.is-moving, html.is-moving * { cursor: grabbing !important; user-select: non
    ============================================================ */
 
 .split-bar { display: flex; gap: 2px; height: 10px; }
-.split-bar i { display: block; min-width: 4px; }
+.split-bar i { position: relative; display: block; min-width: 4px; }
+.split-bar i::before { content: ''; position: absolute; inset: -14px 0; } /* a finger's height for its tooltip */
 .split-bar i:first-child { border-radius: var(--r-pill) 0 0 var(--r-pill); }
 .split-bar i:last-child { border-radius: 0 var(--r-pill) var(--r-pill) 0; }
 .split-bar i:only-child { border-radius: var(--r-pill); }
@@ -1139,7 +1152,7 @@ label.list-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   bottom: calc(var(--nav-h) + var(--safe-b) + 12px);
   width: min(440px, calc(100% - 2 * var(--gutter))); display: grid; gap: 8px; pointer-events: none;
 }
-.route-note ~ .toasts, .route-person ~ .toasts, .route-settings ~ .toasts { bottom: calc(var(--safe-b) + 16px); }
+:is(.route-note, .route-person, .route-book, .route-song, .route-repo, .route-settings) ~ .toasts { bottom: calc(var(--safe-b) + 16px); }
 .toast {
   pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 8px 8px 8px 18px; min-height: 50px; border-radius: var(--r-pill); color: var(--ink);
@@ -1182,14 +1195,18 @@ label.list-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .wo-rail-btn, .wo-rail-add, .wo-live-next, .tr-session, .pw-flip-stage, .pw-flip-pick) {
   transition: border-color var(--dur-1), background-color var(--dur-1), color var(--dur-1), box-shadow var(--dur-1), scale var(--dur-3) var(--spring);
 }
+/* weightless, so one with a transition of its own (a dot that glides to its place) keeps it */
+:where(.sr-rs, .sr-tabs button, .wt-ic, .wt-pill, .pp-dot, .tw-channel, .sr-stream, .sr-stile, .sr-clip, .mx-tr, .book-row, .period-card, .mx-more, .pp-row, .pp-mini, .spot-row, .gs-banner) {
+  transition: background-color var(--dur-1), color var(--dur-1), box-shadow var(--dur-1), scale var(--dur-3) var(--spring);
+}
 :is(.note, .checkin, .person-card, .dex-link, .track, .list-row.action, .img-pick, .mx-item, .mx-row, .mx-reading,
     .wo-row-main, .wo-plan-main, .wo-pick-main, .wo-nudge-main, .wo-item-name, .wo-item-sets, .wo-power, .wo-add-btn, .wo-target-row, .wo-usual-chip, .wo-next-go, .tt-card,
-    .wo-rail-btn, .wo-live-next, .pw-flip-stage) { --press: 0.98; }
+    .wo-rail-btn, .wo-live-next, .pw-flip-stage, .tw-channel, .sr-stream, .sr-stile, .sr-clip, .mx-tr, .book-row, .period-card, .mx-more, .pp-row, .pp-mini, .spot-row, .gs-banner) { --press: 0.98; }
 :is(.note, .checkin, .person-card, .dex-link, .track, .feeling, .zone-head, .person-pick, .list-row.action, .img-pick, .mx-item, .mx-row, .mx-reading,
     .chip, .icon-btn, .cal-day, .icon-cell, .icon-pick, .emo-x, .toast-action, .tr-rank-btn, .tr-rest-btn, .tr-item-head,
     .wo-row-main, .wo-plan-main, .wo-go, .wo-thumb-btn, .wo-icon-pick, .wo-tick, .wo-step, .wo-pick-main, .wo-power, .wo-nudge-main, .wo-item-name, .wo-item-sets,
     .wo-set-x, .wo-feel button, .wo-more, .wo-add-btn, .wo-add-set, .wo-target-row, .wo-usual-chip, .wo-rest-chip, .wo-next-go, .wo-next-empty, .tt-card, .tt-p-ctl button,
-    .wo-rail-btn, .wo-rail-add, .wo-live-next, .tr-session, .pw-flip-stage, .pw-flip-pick):active:not(:disabled) {
+    .wo-rail-btn, .wo-rail-add, .wo-live-next, .tr-session, .pw-flip-stage, .pw-flip-pick, .sr-rs, .sr-tabs button, .wt-ic, .wt-pill, .pp-dot, .tw-channel, .sr-stream, .sr-stile, .sr-clip, .mx-tr, .book-row, .period-card, .mx-more, .pp-row, .pp-mini, .spot-row, .gs-banner):active:not(:disabled) {
   scale: var(--press, 0.93);
   transition-duration: var(--dur-1), var(--dur-1), var(--dur-1), var(--dur-1), var(--dur-0);
 }
@@ -1504,7 +1521,7 @@ html[data-loading] { cursor: progress; }
 .mind-row { justify-content: flex-start; min-height: 60px; }
 .mind-row.on { background: var(--surface-2); }
 .mind-row-main { flex: 1; min-width: 0; display: grid; gap: 7px; }
-.mind-row-name { font-weight: var(--w-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mind-row-name { font: var(--w-medium) var(--text-l)/1.25 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mind-bar { display: block; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
 .mind-row.on .mind-bar { background: var(--surface-3); }
 .mind-bar i {
@@ -1568,12 +1585,12 @@ html[data-loading] { cursor: progress; }
 :root[data-blur] :is(
   .note-title, .note-text, .note-imgs, .note-cover, .note-music,
   .note-row .row-title, .note-row .row-text, .checkin-meta, .on-this-day .book-row-sub, .mind-card-quote,
-  .avatar:not(.new), .person-card-name, .person-card-sub, .quiet-chip .book-row-title, .mind-card-name, .mind-row-name, .mind-summary b,
+  .avatar:not(.new), .person-card-name, .person-card-sub, .coming-chip .book-row-title, .pp-row-name, .pp-mini-name, .pp-feel-who, .mind-card-name, .mind-row-name, .mind-summary b,
   .person-chip .emo-name, .person-pick-name, .person-pick-sub
 ), :root[data-blur] .mention:not(.editor .mention) {
   filter: blur(6px); transition: filter var(--dur-2) var(--ease);
 }
 @media (hover: hover) {
-  :root[data-blur] :is(.note, .note-row, .checkin, .person-card, .quiet-chip, .on-this-day, .mind-card, .mind-row, .mind-summary, .person-pick, .person-chip, .mention):hover :is(*, .mention),
-  :root[data-blur] .mention:not(.editor .mention):hover { filter: none; }
+  :root[data-blur] :is(.note, .note-row, .checkin, .person-card, .coming-chip, .pp-row, .pp-mini, .pp-feel-who, .on-this-day, .mind-card, .mind-row, .mind-summary, .person-pick, .person-chip, .mention):hover :is(*, .mention),
+  :root[data-blur] .mention:not(.editor .mention):hover, :root[data-blur] .pp-feel-who:hover { filter: none; }
 }

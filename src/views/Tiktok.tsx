@@ -8,6 +8,7 @@ import { LIB, access, cachedLibrary, fold, knownOpen, loadLibrary, loadStars, sa
 import { PageHead } from '../components/PageHead';
 import { SortChip } from '../components/collection';
 import { Icon } from '../components/icons';
+import { SearchField } from '../components/SearchField';
 import { Sky } from '../components/Sky';
 import { Player, type PlayerApi } from './tiktok/Player';
 import { Download } from './tiktok/Download';
@@ -57,7 +58,7 @@ export function Tiktok({ id, query }: { id?: string; query: URLSearchParams }) {
     <div class="page stats-page tt-page">
       <div class="journal-top stats-top" style={{ '--sky': `var(--emo-${WORLD})` }}>
         <Sky world={WORLD} />
-        <PageHead title={t('Saved TikToks')} back={() => goBack()} />
+        <PageHead title={t('Saved TikToks')} back={() => goBack()} wheel world={WORLD} />
       </div>
       {state === 'checking' ? (
         <p class="empty-note center loading-note">{t('Loading…')}</p>
@@ -409,6 +410,8 @@ function Videos({ query }: { query: URLSearchParams }) {
         <PageHead
           title={t('Saved TikToks')}
           back={() => goBack()}
+          wheel
+          world={WORLD}
           subtitle={subtitle}
           actions={
             <button class="icon-btn" onClick={() => navigate('tiktok/download')} aria-label={t('Download more videos')} title={t('Download more videos')}>
@@ -442,33 +445,16 @@ function Videos({ query }: { query: URLSearchParams }) {
         <>
           <div class="tt-bar" ref={barEl}>
             <div class="tt-bar-row">
-              <label class="search tt-search">
-                <Icon name="search" size={18} />
-                <input
-                  ref={searchEl}
-                  type="search"
-                  value={typed}
-                  onInput={(e) => onType(e.currentTarget.value)}
-                  onFocus={() => setFocused(true)}
-                  onBlur={() => setTimeout(() => setFocused(false), 150)} // let a tap on a suggestion land first
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur();
-                    if (e.key === 'Escape') { if (typed) setQuery(''); else e.currentTarget.blur(); }
-                  }}
-                  placeholder={t('Search captions, people, #tags, dates')}
-                  aria-label={t('Search saved videos')}
-                  autocomplete="off"
-                  autocapitalize="off"
-                  autocorrect="off"
-                  spellcheck={false}
-                  enterkeyhint="search"
-                />
-                {typed && (
-                  <button type="button" class="icon-btn small" onClick={() => { setQuery(''); searchEl.current?.focus(); }} aria-label={t('Clear search')}>
-                    <Icon name="x" size={16} />
-                  </button>
-                )}
-              </label>
+              <SearchField
+                class="tt-search"
+                inputRef={searchEl}
+                value={typed}
+                onInput={onType}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setTimeout(() => setFocused(false), 150)} // let a tap on a suggestion land first
+                placeholder={t('Search captions, people, #tags, dates')}
+                label={t('Search saved videos')}
+              />
               <button type="button" class="btn btn-primary tt-random" onClick={() => { stopPreview(); player.current?.random(); }} disabled={!results.length} title={t('Play these videos in random order')}>
                 <Icon name="arrows-shuffle" size={18} />
                 <span>{t('Random')}</span>

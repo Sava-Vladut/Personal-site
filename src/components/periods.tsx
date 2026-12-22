@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { coreOf } from '../data/emotions';
 import { formatDate, keyOf, rangeLabel } from '../lib/dates';
 import { navigate } from '../lib/router';
-import { MAX_PERSON_EMOTIONS, addedAt, deletePeriod, getPeriods, savePeriod, toast, type Period, type Song } from '../lib/store';
+import { MAX_PERSON_EMOTIONS, addedAt, deletePeriod, getPeriods, savePeriod, toast, usePeriods, useSongs, type Period, type Song } from '../lib/store';
 import { count, LOCALE, t } from '../lib/i18n';
 import { EmotionChip, EmotionPicker } from './emotion';
 import { Icon, Sprite } from './icons';
@@ -385,23 +385,36 @@ export const Covers = ({ songs, n = 4 }: { songs: Song[]; n?: number }) => (
 
 /**
  * Names a period, says how it felt and what that time was like. `period` is a new one (from the picked songs) or one
- * you made; `onShow` lists its songs on the page.
+ * you made; `onShow` lists its songs on the page. Closing it keeps what you changed: one you made is saved, a new one is
+ * handed to `onUnsaved` as it was.
  */
-export function PeriodSheet({ period, songs, onClose, onSaved, onShow }: {
+export function PeriodSheet({ period, songs, onClose, onSaved, onUnsaved, onShow }: {
   period: Period | null;
   songs: Song[];
   onClose: () => void;
-  onSaved?: () => void;
+  onSaved?: (p: Period) => void;
+  onUnsaved?: (p: Period) => void;
   onShow?: (p: Period) => void;
 }) {
   const [draft, setDraft] = useState<Period | null>(period);
   const [picking, setPicking] = useState(false);
   const isNew = useRef(false);
+  const was = useRef(period); // as it was opened
+  const now = useRef(draft);
+  now.current = draft;
   useEffect(() => {
     if (!period) return;
+    was.current = period;
     setDraft(period);
     setPicking(false);
     isNew.current = !getPeriods().some((x) => x.id === period.id);
+    // put away mid-sentence (the phone's home button): one you made is saved as it stands
+    const hide = () => {
+      if (document.visibilityState === 'hidden' && !isNew.current && now.current?.id === period.id && now.current !== period && now.current.songs.length)
+        void savePeriod(now.current).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => document.removeEventListener('visibilitychange', hide);
   }, [period?.id]);
 
   const byId = useMemo(() => new Map(songs.map((s) => [s.id, s])), [songs]);
@@ -414,16 +427,36 @@ export function PeriodSheet({ period, songs, onClose, onSaved, onShow }: {
     try {
       await savePeriod({ ...draft, name: draft.name.trim() });
       toast(isNew.current ? t('Period saved') : t('Period updated'));
-      onSaved?.();
+      onSaved?.(draft);
       onClose();
     } catch {
       toast(t('Couldn’t save this period. Try again.'));
     }
   };
   const remove = async () => {
-    const gone = await deletePeriod(draft.id);
+    try {
+      const gone = await deletePeriod(draft.id);
+      onClose();
+      if (gone) toast(t('Period deleted'), { label: t('Undo'), run: () => savePeriod(gone) });
+    } catch {
+      toast(t('Couldn’t delete this period. Try again.'));
+    }
+  };
+  /** Closed without Save: what was typed isn't lost. */
+  const close = () => {
     onClose();
-    if (gone) toast(t('Period deleted'), { label: t('Undo'), run: () => savePeriod(gone) });
+    const before = was.current;
+    if (!before || draft.id !== before.id || draft === before) return;
+    if (isNew.current) {
+      if (draft.name.trim() || draft.text.trim() || draft.emotions.length) onUnsaved?.(draft);
+      return;
+    }
+    // a period needs songs: with every one taken out it keeps those it had
+    const kept = { ...draft, name: draft.name.trim(), songs: list.length ? draft.songs : before.songs };
+    savePeriod(kept).then(
+      () => toast(t('Period updated'), { label: t('Undo'), run: () => savePeriod(before) }),
+      () => toast(t('Couldn’t save this period. Try again.')),
+    );
   };
   const addEmotion = (eid: string) => {
     const kept = draft.emotions.filter((x) => x !== eid && !eid.startsWith(x + '/') && !x.startsWith(eid + '/'));
@@ -434,7 +467,7 @@ export function PeriodSheet({ period, songs, onClose, onSaved, onShow }: {
   return (
     <Sheet
       open={!!period}
-      onClose={onClose}
+      onClose={close}
       tall
       class="period-sheet"
       label={t('Period')}
@@ -493,13 +526,13 @@ export function PeriodSheet({ period, songs, onClose, onSaved, onShow }: {
 
           <div class="row between period-songs-head">
             <div class="field-label">{t('Songs')}</div>
-            {!isNew.current && onShow && <button class="btn btn-quiet btn-s" onClick={() => { onShow(draft); onClose(); }}><Icon name="list" size={16} /> {t('Show in your records')}</button>}
+            {!isNew.current && onShow && <button class="btn btn-quiet btn-s" onClick={() => { onShow(draft); close(); }}><Icon name="list" size={16} /> {t('Show in your records')}</button>}
           </div>
           <div class="tracks period-songs">
             {list.map((s) => (
               <div key={s.id} class="track">
                 <span class="period-song-art">{s.music.image && <img src={smallArt(s.music.image)} alt="" loading="lazy" referrerpolicy="no-referrer" />}</span>
-                <button class="track-main" onClick={() => { onClose(); navigate('song/' + s.id); }}>
+                <button class="track-main" onClick={() => { close(); navigate('song/' + s.id); }}>
                   <span class="track-title">{s.music.title}</span>
                   <span class="track-sub">{s.music.sub} · {addedLabel(addedAt(s))}</span>
                 </button>
@@ -533,5 +566,40 @@ export function PeriodList({ periods, songs, onOpen }: { periods: Period[]; song
         </button>
       ))}
     </div>
+  );
+}
+
+/** On a song's page: the periods it's part of, each opening its sheet, and a way to put it in another. */
+export function SongPeriods({ song }: { song: string }) {
+  const periods = usePeriods();
+  const songs = useSongs();
+  const [open, setOpen] = useState<Period | null>(null);
+  const [adding, setAdding] = useState(false);
+  if (!periods.length) return null;
+  const mine = periods.filter((p) => p.songs.includes(song));
+  const others = periods.filter((p) => !p.songs.includes(song));
+  const add = async (p: Period) => {
+    setAdding(false);
+    try {
+      await savePeriod({ ...p, songs: [...p.songs, song] });
+      toast(t('Added to {name}', { name: periodName(p) }), { label: t('Undo'), run: () => savePeriod(p) });
+    } catch {
+      toast(t('Couldn’t save this period. Try again.'));
+    }
+  };
+  return (
+    <>
+      <div class="eyebrow person-label">{t('Periods')}</div>
+      <div class="meta person-meta">
+        {mine.map((p) => (
+          <button key={p.id} class="chip mx-period-chip" style={{ '--c': periodColor(p) }} onClick={() => setOpen(p)}><i aria-hidden="true" /> {periodName(p)}</button>
+        ))}
+        {others.length > 0 && <button class="chip" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> {t('Add to a period')}</button>}
+      </div>
+      <Sheet open={adding} onClose={() => setAdding(false)} title={t('Add to a period')}>
+        <div class="period-picks">{others.map((p) => <button key={p.id} class="chip mx-period-chip" style={{ '--c': periodColor(p) }} onClick={() => add(p)}><i aria-hidden="true" /> {periodName(p)}</button>)}</div>
+      </Sheet>
+      <PeriodSheet period={open} songs={songs} onClose={() => setOpen(null)} />
+    </>
   );
 }

@@ -3,7 +3,7 @@
 // everyone in the circles they sit in, from the few closest to the ones further out.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { formatDate, keyOf, DAY } from '../lib/dates';
-import { navigate } from '../lib/router';
+import { keepOnLeave, kept, navigate } from '../lib/router';
 import { monthsOf, trendOf, upcoming, whatsComing, whenLabel, type Month, type Page } from '../lib/people';
 import { usePeople, useReady, type Entry, type Person } from '../lib/store';
 import { coreOf } from '../data/emotions';
@@ -12,6 +12,7 @@ import { plainText } from '../lib/body';
 import { usePref } from '../lib/prefs';
 import { EmotionChip } from '../components/emotion';
 import { PageHead } from '../components/PageHead';
+import { SearchField } from '../components/SearchField';
 import { Icon, Sprite } from '../components/icons';
 import { Avatar, lastSeen, useLastThought, useMoments, usePages } from '../components/people';
 import { letterOf, runsOf } from '../components/collection';
@@ -208,7 +209,7 @@ function MindPanel({ shares, range, onRange, focus, picked, onPick, onHover }: {
       </header>
       <RangeChips range={range} onRange={onRange} />
       <Wheel key={range} shares={inWheel} focus={lit} picked={picked} onPick={onPick} onHover={onHover} />
-      {sel ? <MindCard key={sel.p.id} sel={sel} /> : <MindSummary shares={shares} range={range} />}
+      <div class="pp-mind-slot">{sel ? <MindCard key={sel.p.id} sel={sel} /> : <MindSummary shares={shares} range={range} />}</div>
     </section>
   );
 }
@@ -299,7 +300,7 @@ function FeelMap({ reads, focus, onPick, onHover }: { reads: Read[]; focus: stri
             <span class="pp-unfelt-faces">
               {unfelt.map((r) => (
                 <button class={focus === r.p.id ? 'on' : undefined} onClick={() => onPick(r.p.id)} onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(r.p.id)} onPointerLeave={() => onHover(null)} aria-label={r.p.name} title={r.p.name}>
-                  <Avatar p={r.p} size={24} />
+                  <Avatar p={r.p} size={34} />
                 </button>
               ))}
             </span>
@@ -402,11 +403,11 @@ function Drifting({ reads }: { reads: Read[] }) {
                   <span class="pp-mini-sub">{never ? t('Added {when}', { when: ago(days) }) : t('Last {when}', { when: ago(days) })}</span>
                 </span>
               </button>
-              <button class="icon-btn small" onClick={() => navigate('tracker?person=' + r.p.id)} aria-label={t('Check in about {name}', { name: first })} title={t('Check in')}>
-                <Icon name="mood-smile" size={16} />
+              <button class="icon-btn" onClick={() => navigate('tracker?person=' + r.p.id)} aria-label={t('Check in about {name}', { name: first })} title={t('Check in')}>
+                <Icon name="mood-smile" size={18} />
               </button>
-              <button class="icon-btn small" onClick={() => navigate('note/new?person=' + r.p.id)} aria-label={t('Write about {title}', { title: first })} title={t('Write about them')}>
-                <Icon name="pencil" size={16} />
+              <button class="icon-btn" onClick={() => navigate('note/new?person=' + r.p.id)} aria-label={t('Write about {title}', { title: first })} title={t('Write about them')}>
+                <Icon name="pencil" size={18} />
               </button>
             </div>
           );
@@ -455,7 +456,11 @@ type Group = 'circle' | 'feel' | 'name';
 const GROUPS: [Group, string][] = [['circle', t('Circles')], ['feel', t('Feelings')], ['name', t('A–Z')]];
 
 function Everyone({ reads, shares, focus, onHover }: { reads: Read[]; shares: Share[]; focus: string | null; onHover: (id: string | null) => void }) {
-  const [q, setQ] = useState('');
+  // back from a person, the search is as it was left
+  const [q, setQ] = useState(() => kept<{ q: string }>('people').q ?? '');
+  const now = useRef(q);
+  now.current = q;
+  useEffect(() => keepOnLeave(() => ({ people: { q: now.current } })), []);
   const [group, setGroup] = usePref<Group>('people-group', 'circle', GROUPS.map(([g]) => g));
   const share = useMemo(() => new Map(shares.map((x) => [x.p.id, x])), [shares]);
   const top = shares[0]?.share || 1;
@@ -487,10 +492,7 @@ function Everyone({ reads, shares, focus, onHover }: { reads: Read[]; shares: Sh
           {GROUPS.map(([id, name]) => <button class="chip" aria-pressed={group === id} onClick={() => setGroup(id)}>{name}</button>)}
         </div>
       </header>
-      <label class="search">
-        <Icon name="search" size={18} />
-        <input type="search" placeholder={t('Search people')} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={t('Search people')} />
-      </label>
+      <SearchField value={q} onInput={setQ} label={t('Search people')} />
       {!shown && (
         <div class="empty-note center">
           <p>{t('No one matches “{q}”.', { q: q.trim() })}</p>

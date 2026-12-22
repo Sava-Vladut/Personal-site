@@ -98,7 +98,10 @@ export function RecapCard({ e }: { e: Entry }) {
   ].filter(Boolean);
   const style = { '--r1': `var(--emo-${worlds[0]})`, '--r2': `var(--emo-${worlds[1]})`, '--r3': `var(--emo-${worlds[2]})` };
   return (
+    <div class="recap-frame">
+    <span class="recap-halo" aria-hidden="true" />
     <button ref={ref} class="recap-card" style={style} {...hold}>
+      <span class="recap-ring" aria-hidden="true"><i /></span>
       <Atmosphere worlds={worlds} />
       <span class="recap-head">
         <span class="recap-kicker"><Icon name="sparkles" size={14} /> {t('Your year, remembered')}</span>
@@ -115,6 +118,7 @@ export function RecapCard({ e }: { e: Entry }) {
       )}
       <span class="recap-open">{t('Open the recap')} <Icon name="chevron-right" size={16} /></span>
     </button>
+    </div>
   );
 }
 

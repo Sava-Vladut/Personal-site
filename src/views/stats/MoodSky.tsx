@@ -3,9 +3,10 @@ import { CHART_ORDER, shortName } from '../../data/emotions';
 import { shortDate } from '../../lib/dates';
 import { fmtMood, type Bucket, type Stats as S } from '../../lib/stats';
 import { CloudChart, rollDelay } from '../../components/CloudChart';
-import { TipRow, bucketLabel, hideTip, showTip } from '../../components/charts';
+import { TipRow, bucketLabel, hideTip, showTip, touched } from '../../components/charts';
 import { Sprite } from '../../components/icons';
 import { count, t } from '../../lib/i18n';
+import { DayLink, openDay } from './day';
 
 // the old mood chart's proportions: −5 to +5 over the same height, labels left and under
 const H = 200, T = 14, R = 8, B = 24, L = 28;
@@ -92,6 +93,9 @@ export function MoodSky({ s }: { s: S }) {
     return groups.map((g) => ({ ...g, y: y(g.mood), r: radius * (0.8 + 0.3 * Math.sqrt(g.entries / most)) }));
   };
 
+  /** the day a step stands for, if something was written on it (a week has no page to open) */
+  const dayAt = (i: number) => (s.step === 1 && s.buckets[i]?.entries.length ? s.buckets[i].key : null);
+
   const tipFor = (i: number) => {
     const b = s.buckets[i], world = dominant(b.cores);
     return (
@@ -100,6 +104,7 @@ export function MoodSky({ s }: { s: S }) {
         {world && <TipRow value={shortName(world)} label={t('most felt')} color={`var(--emo-${world})`} />}
         <TipRow value={fmtMood(b.mood)} label={b.entries.length ? t('mood · {count}', { count: count(b.entries.length, 'entry', 'entries') }) : t('no entries')} />
         <TipRow value={fmtMood(b.rolling)} label={s.step === 1 ? t('7-day average') : t('4-week average')} color="var(--ink)" />
+        {dayAt(i) && <DayLink day={dayAt(i)!} />}
       </>
     );
   };
@@ -151,14 +156,17 @@ export function MoodSky({ s }: { s: S }) {
               );
             })}
             <rect
-              x={L} y={T} width={W - L - R} height={ph} fill="transparent" tabIndex={0} class="cc-hit"
+              x={L} y={T} width={W - L - R} height={ph} fill="transparent" tabIndex={0} class={hover !== null && dayAt(hover) ? 'cc-hit opens' : 'cc-hit'}
               aria-label={t('Mood chart — use arrow keys to move between days')}
               onPointerMove={move}
               onPointerDown={move}
+              onClick={() => { const day = hover !== null && !touched() && dayAt(hover); if (day) openDay(day); }}
               onPointerLeave={(e) => { if (e.pointerType === 'mouse') { setHover(null); hideTip(); } }}
               onFocus={(e) => show(e, hover ?? n - 1)}
               onBlur={() => { setHover(null); hideTip(); }}
               onKeyDown={(e) => {
+                const day = e.key === 'Enter' && hover !== null && dayAt(hover);
+                if (day) return openDay(day);
                 if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
                 e.preventDefault();
                 show(e, Math.max(0, Math.min(n - 1, (hover ?? n - 1) + (e.key === 'ArrowLeft' ? -1 : 1))));

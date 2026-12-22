@@ -51,13 +51,8 @@
   max-width: 34ch; font: var(--w-regular) var(--text-l)/1.45 var(--serif); color: var(--ink-2); text-wrap: balance;
   animation: rise-in var(--dur-4) var(--ease-emph) 0.55s backwards;
 }
-.intro-actions, .intro-form { display: flex; gap: 8px; justify-content: center; animation: rise-in var(--dur-3) var(--ease-emph) 0.65s backwards; }
-.intro-form { width: 100%; max-width: 380px; animation-delay: 0s; }
-.intro-form .input { flex: 1; min-width: 0; background: color-mix(in oklab, var(--surface) 92%, transparent); }
-.intro-form.shake { animation: intro-shake var(--dur-3); }
-@keyframes intro-shake { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } }
+.intro-actions { display: flex; gap: 8px; justify-content: center; animation: rise-in var(--dur-3) var(--ease-emph) 0.65s backwards; }
 .intro-go { gap: 8px; padding-inline: 22px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 12%, transparent), 0 8px 40px -8px color-mix(in oklab, var(--emo-hope-interest) 55%, transparent); }
-.intro-error { margin: 0; font-size: var(--text-base); color: var(--emo-anger); }
 
 .intro-about-toggle {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--r-s);
@@ -94,5 +89,5 @@
   .intro-stage { height: clamp(360px, 60dvh, 680px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .intro-cursor, .intro-top, .intro-tag, .intro-actions, .intro-form, .intro-about-toggle, .intro-foot, .intro-spot-in { animation: none; }
+  .intro-cursor, .intro-top, .intro-tag, .intro-actions, .intro-about-toggle, .intro-foot, .intro-spot-in { animation: none; }
 }

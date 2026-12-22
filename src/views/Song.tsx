@@ -1,21 +1,39 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { EMOTION, coreOf, shortName } from '../data/emotions';
+import { EMOTION, coreOf } from '../data/emotions';
 import { dayLabel } from '../lib/dates';
 import { goBack, navigate } from '../lib/router';
-import { MAX_PERSON_EMOTIONS, deleteSong, getSongs, saveSong, toast, useEntries, usePeople, useSongs, type Entry, type Song } from '../lib/store';
+import { MAX_PERSON_EMOTIONS, deleteSong, getSongs, saveSong, toast, useEntries, usePeople, useSongs, type Entry, type Person, type Song } from '../lib/store';
 import { songsIn } from '../lib/mentions';
 import { Stars } from '../components/books';
+import { WorldSplit } from '../components/charts';
 import { EmotionChip, EmotionPicker } from '../components/emotion';
 import { MentionText } from '../components/MentionText';
 import { Icon } from '../components/icons';
 import { MusicEmbed, MusicThing, isTape, musicSub } from '../components/music';
 import { PeopleSheet, PersonChip, usePeopleById } from '../components/people';
+import { SongPeriods } from '../components/periods';
 import { Sheet } from '../components/Sheet';
 import { CheckInRow, NoteCard } from './Journal';
-import { rich, t } from '../lib/i18n';
+import { count, LOCALE, rich, t } from '../lib/i18n';
 import { haptic } from '../lib/haptics';
+import '../styles/media.css';
 
 type Open = null | 'emotion' | 'from';
+
+const andOf = new Intl.ListFormat(LOCALE, { type: 'conjunction' });
+/** "Ana, Mihai and Ioana", each a way to their page. */
+function PeopleLinks({ people, onGo }: { people: Person[]; onGo: () => void }) {
+  let i = 0;
+  return (
+    <>
+      {andOf.formatToParts(people.map((p) => p.name.trim().split(/\s+/)[0])).map((part) => {
+        if (part.type === 'literal') return part.value;
+        const p = people[i++];
+        return <a href={'#/person/' + p.id} onClick={(e) => { onGo(); if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); navigate('person/' + p.id); }}>{part.value}</a>;
+      })}
+    </>
+  );
+}
 
 /** A piece of music you keep: put it on, rate it, say how it makes you feel and who it brings to mind. */
 export function SongView({ id }: { id: string }) {
@@ -82,7 +100,7 @@ export function SongView({ id }: { id: string }) {
   const felt = useMemo(() => {
     const worlds = new Map<string, number>();
     for (const e of notes) for (const eid of e.emotions) worlds.set(coreOf(eid).id, (worlds.get(coreOf(eid).id) ?? 0) + 1);
-    return { total: [...worlds.values()].reduce((a, b) => a + b, 0), worlds: [...worlds].sort((a, b) => b[1] - a[1]) };
+    return { total: [...worlds.values()].reduce((a, b) => a + b, 0), cores: [...worlds].map(([id, count]) => ({ id, count })) };
   }, [notes]);
   const groups = useMemo(() => {
     const out: [string, Entry[]][] = [];
@@ -181,9 +199,11 @@ export function SongView({ id }: { id: string }) {
       </div>
       {draft.emotions.length === 1 && EMOTION[draft.emotions[0]]?.depth === 2 && <p class="definition fade-arrive-soft" key={draft.emotions[0]}>{EMOTION[draft.emotions[0]].def}</p>}
 
+      <SongPeriods song={draft.id} />
+
       {themeOf.length > 0 && (
         <p class="theme-of fade-arrive-soft">
-          <Icon name="vinyl" size={15} /> {themeOf.map((p, i) => <>{i > 0 && (i === themeOf.length - 1 ? ' and ' : ', ')}<a href={'#/person/' + p.id} onClick={(e) => { e.preventDefault(); flush(); navigate('person/' + p.id); }}>{p.name.trim().split(/\s+/)[0]}</a></>)}’s theme song
+          <Icon name="vinyl" size={16} /> {rich('{name}’s theme song', { name: <PeopleLinks people={themeOf} onGo={flush} /> })}
         </p>
       )}
 
@@ -207,17 +227,15 @@ export function SongView({ id }: { id: string }) {
       <section class="section">
         <div class="row between">
           <h2 class="section-title">{t('In your journal')}</h2>
-          {notes.length > 0 && <span class="muted small">{notes.length} {notes.length === 1 ? 'note' : 'notes'}</span>}
+          {notes.length > 0 && <span class="muted small">{count(notes.length, 'note', 'notes')}</span>}
         </div>
         <div class="row gap-s person-actions">
           <button class="btn btn-quiet grow" onClick={write}><Icon name="pencil" size={18} /> {t('Write about it')}</button>
         </div>
         {felt.total > 0 && (
           <div class="card person-felt fade-arrive-soft">
-            <div class="chart-title">{t('How your notes with it felt')}</div>
-            <div class="split-bar" role="img" aria-label={felt.worlds.map(([c, n]) => `${shortName(c)} ${Math.round((n / felt.total) * 100)}%`).join(', ')}>
-              {felt.worlds.map(([c, n]) => <i style={{ flex: n, background: `var(--emo-${c})` }} title={`${shortName(c)} · ${n}`} />)}
-            </div>
+            <h3 class="chart-title">{t('How your notes with it felt')}</h3>
+            <WorldSplit cores={felt.cores} total={felt.total} />
           </div>
         )}
         {groups.length ? (

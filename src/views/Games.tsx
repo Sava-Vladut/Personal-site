@@ -2,6 +2,7 @@ import { goBack, navigate } from '../lib/router';
 import { connectGithub, useGithubOwner } from '../lib/github';
 import { PageHead } from '../components/PageHead';
 import { Sky } from '../components/Sky';
+import { StatGhosts } from '../components/StatGhosts';
 import { t } from '../lib/i18n';
 import '../styles/games.css';
 import { Glops } from './Glops';
@@ -23,10 +24,10 @@ function Locked({ checking }: { checking: boolean }) {
     <div class="page stats-page gl-page">
       <div class="journal-top stats-top" style={{ '--sky': 'var(--emo-hope-interest)' }}>
         <Sky world="hope-interest" />
-        <PageHead title={t('Game statistics')} back={() => goBack()} />
+        <PageHead title={t('Game statistics')} back={() => goBack()} wheel world="hope-interest" />
       </div>
       {checking ? (
-        <p class="empty-note center loading-note">{t('Loading…')}</p>
+        <StatGhosts top={142} tiles={6} />
       ) : (
         <div class="empty fade-arrive-soft">
           <h2 class="title-s">{t('Game statistics are locked')}</h2>

@@ -26,6 +26,8 @@
 
 .lrn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; align-items: start; }
 .lrn-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+/* on one column a search shows what it found right under the field; the feature column is back once it's cleared */
+@media (max-width: 1023.98px) { .lrn.is-searching > .lrn-side { display: none; } }
 .lrn-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; align-content: start; }
 
 /* the list's head: the filter chips, and the order chip at the right */
@@ -355,7 +357,7 @@
     -webkit-mask-image: linear-gradient(to right, #000 40%, transparent 96%); mask-image: linear-gradient(to right, #000 40%, transparent 96%);
   }
   .lrn-main .lrn-rank {
-    position: absolute; left: 10px; top: 10px; width: auto; min-width: 26px; padding: 2px 6px; border-radius: 99px;
+    position: absolute; left: 10px; top: 10px; width: auto; min-width: 26px; padding: 2px 6px; border-radius: var(--r-pill);
     text-align: center; background: color-mix(in oklab, var(--surface) 85%, transparent); color: var(--ink);
   }
   @media (hover: hover) { .lrn-main .lrn-row:hover { background: var(--surface-2); border-color: var(--line-2); } }

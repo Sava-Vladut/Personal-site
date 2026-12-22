@@ -1,7 +1,8 @@
+import type { ComponentChildren } from 'preact';
 import { memo } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { navigate } from '../lib/router';
-import { addedAt, blankPeriod, blankSong, findSong, getSongs, saveSong, toast, useEntries, usePeriods, useReady, useSongs, type Music, type Period, type Song } from '../lib/store';
+import { addedAt, blankPeriod, blankSong, deleteSong, findSong, getSongs, saveSong, toast, useEntries, usePeriods, useReady, useSongs, type Music, type Period, type Song } from '../lib/store';
 import { artIn } from '../components/books';
 import { GhostRows, MediaHead, More, Rail, showList, SortChip } from '../components/collection';
 import { Icon } from '../components/icons';
@@ -33,6 +34,9 @@ const keyOf = (m: Pick<Music, 'kind' | 'id'>) => m.kind + ':' + m.id;
 type MusicSort = 'added' | 'title' | 'rating';
 const MUSIC_SORTS: [MusicSort, string][] = [['added', t('Date added')], ['title', t('A–Z')], ['rating', t('Top rated')]];
 
+/** The period the list shows and how far down it was drawn, for coming back to it. */
+export interface MusicPlace { only?: string | null; n?: number }
+
 /**
  * The Media page's music. First what's on now: today's song, what's on repeat, what you pick most and what's waiting in
  * your notes, each a row you swipe through (in a column at the right on a wide screen). Then your music over time as a
@@ -40,7 +44,16 @@ const MUSIC_SORTS: [MusicSort, string][] = [['added', t('Date added')], ['title'
  * artists, album, date added and length, kept in step with the synced Spotify playlists.
  * Selecting songs (or dragging across the wave) makes a period: an era you name and give a feeling.
  */
-export function MusicTab({ q, onClearSearch, onAdd, picker }: { q: string; onClearSearch: () => void; onAdd: () => void; picker: DayPick }) {
+export function MusicTab({ q, place, other, onClearSearch, onAdd, picker }: {
+  q: string;
+  /** where the list was left, kept up to date here */
+  place: { current: MusicPlace };
+  /** what the search finds on the other tab */
+  other: ComponentChildren;
+  onClearSearch: () => void;
+  onAdd: () => void;
+  picker: DayPick;
+}) {
   const songs = useSongs();
   const entries = useEntries();
   const ready = useReady();
@@ -57,7 +70,7 @@ export function MusicTab({ q, onClearSearch, onAdd, picker }: { q: string; onCle
   // songs picked for a period (null: not picking), the period open in its sheet, and the one whose songs the list shows
   const [sel, setSel] = useState<Set<string> | null>(null);
   const [period, setPeriod] = useState<Period | null>(null);
-  const [only, setOnly] = useState<string | null>(null);
+  const [only, setOnly] = useState<string | null>(place.current.only ?? null);
   const showing = only ? periods.find((p) => p.id === only) ?? null : null;
   const byId = useMemo(() => new Map(songs.map((s) => [s.id, s])), [songs]);
 
@@ -109,7 +122,8 @@ export function MusicTab({ q, onClearSearch, onAdd, picker }: { q: string; onCle
   useEffect(() => { if (!waiting.length) setNotesOpen(false); }, [waiting.length]);
 
   // Only the first rows are drawn; the rest come in as you scroll toward them, so a big collection opens quickly.
-  const paged = usePaged(shown.length, PAGE, `${kind}|${sort}|${query}|${only}`);
+  const paged = usePaged(shown.length, PAGE, `${kind}|${sort}|${query}|${only}`, place.current.n);
+  place.current = { only, n: paged.n };
 
   // Picking songs for a period: a tap picks one, shift picks every row up to the last one picked.
   const last = useRef<number | null>(null);
@@ -139,7 +153,9 @@ export function MusicTab({ q, onClearSearch, onAdd, picker }: { q: string; onCle
     last.current = null;
   };
   const stopPicking = () => { setSel(null); setStretch(null); last.current = null; };
-  const makePeriod = () => sel?.size && setPeriod(blankPeriod({ songs: [...sel], ...stretch }));
+  // a new period closed before it was saved: its words are there when you make one again
+  const unsaved = useRef<Period | null>(null);
+  const makePeriod = () => sel?.size && setPeriod(blankPeriod({ ...unsaved.current, songs: [...sel], start: null, end: null, ...stretch }));
   useEffect(() => { if (only && !showing) setOnly(null); }, [only, showing]);
 
   const keep = async (m: Music) => {
@@ -147,8 +163,9 @@ export function MusicTab({ q, onClearSearch, onAdd, picker }: { q: string; onCle
     if (keeping.current.has(key)) return;
     keeping.current.add(key);
     try {
-      if (!findSong(getSongs(), m)) await saveSong(blankSong(m));
-      toast(t('{title} is in your records', { title: m.title }));
+      const fresh = findSong(getSongs(), m) ? null : blankSong(m);
+      if (fresh) await saveSong(fresh);
+      toast(t('{title} is in your records', { title: m.title }), fresh ? { label: t('Undo'), run: () => deleteSong(fresh.id) } : undefined);
     } catch {
       toast(t('Couldn’t save this music. Try again.'));
     } finally {
@@ -249,6 +266,7 @@ export function MusicTab({ q, onClearSearch, onAdd, picker }: { q: string; onCle
         {!!songs.length && !shown.length && (
           <div class="empty-note center">
             <p>{t('No music matches.')}</p>
+            {other}
             <button class="btn btn-quiet" onClick={() => { onClearSearch(); setKind('all'); setOnly(null); }}>{t('Clear filters')}</button>
           </div>
         )}
@@ -260,7 +278,7 @@ export function MusicTab({ q, onClearSearch, onAdd, picker }: { q: string; onCle
               <button class="mx-th" aria-pressed={sort === 'title'} onClick={() => setSort('title')} tabIndex={-1}>{t('Title')}</button>
               <span class="mx-album">{t('Album')}</span>
               <button class="mx-th mx-date" aria-pressed={sort === 'added'} onClick={() => setSort('added')} tabIndex={-1}>{t('Date added')}</button>
-              <button class="mx-th mx-rate-h" aria-pressed={sort === 'rating'} onClick={() => setSort('rating')} tabIndex={-1} title={t('Top rated')}><Icon name="star" size={15} /></button>
+              <button class="mx-th mx-rate-h" aria-pressed={sort === 'rating'} onClick={() => setSort('rating')} tabIndex={-1} title={t('Top rated')}><Icon name="star" size={16} /></button>
               <span class="mx-dur"><Icon name="clock" size={16} /></span>
             </div>
             {shown.slice(0, paged.n).map((s, i) => (
@@ -283,7 +301,9 @@ export function MusicTab({ q, onClearSearch, onAdd, picker }: { q: string; onCle
         )}
       </section>
 
-      <PeriodSheet period={period} songs={songs} onClose={() => setPeriod(null)} onSaved={stopPicking} onShow={(p) => { setOnly(p.id); setKind('all'); showList(list.current); }} />
+      <PeriodSheet period={period} songs={songs} onClose={() => setPeriod(null)} onSaved={(p) => { if (unsaved.current?.id === p.id) unsaved.current = null; stopPicking(); }}
+        onUnsaved={(p) => { unsaved.current = p; toast(t('This period isn’t saved yet'), { label: t('Keep writing'), run: () => setPeriod(p) }); }}
+        onShow={(p) => { setOnly(p.id); setKind('all'); showList(list.current); }} />
       <SyncSheet open={syncOpen} onClose={() => setSyncOpen(false)} />
       <MostPickedSheet stats={picked} open={rankOpen} onClose={() => setRankOpen(false)} />
       <Sheet open={notesOpen} onClose={() => setNotesOpen(false)} title={<span class="row gap-s"><Icon name="notebook" /> {t('In your notes')}</span>} label={t('In your notes')} tall>
@@ -347,7 +367,7 @@ const TrackRow = memo(function TrackRow({ s, n, at, picking, picked, onPick }: R
       aria-pressed={picking ? picked : undefined}
       aria-label={`${m.title}, ${musicSub(m)}, ${t('added {when}', { when })}${s.repeat ? ', ' + t('On repeat') : ''}${s.rating ? ', ' + t('{n} of 5 stars', { n: s.rating }) : ''}`}
     >
-      <span class="mx-n" aria-hidden="true">{picking ? <span class="mx-tick">{picked && <Icon name="check" size={13} stroke={2.75} />}</span> : n}</span>
+      <span class="mx-n" aria-hidden="true">{picking ? <span class="mx-tick">{picked && <Icon name="check" size={14} stroke={2.75} />}</span> : n}</span>
       <span class="mx-t">
         <span class={`mx-cover${isTape(m) ? ' is-tape' : ''}`}>{m.image && <img class="art-fade" src={smallArt(m.image)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable={false} onLoad={artIn} />}</span>
         <span class="mx-t-text">
@@ -360,7 +380,7 @@ const TrackRow = memo(function TrackRow({ s, n, at, picking, picked, onPick }: R
       </span>
       <span class="mx-album">{m.album ?? ''}</span>
       <span class="mx-date">{when}</span>
-      <span class="mx-rate-cell">{s.rating > 0 && <span class={`mx-rate r${s.rating}`} style={{ '--r': s.rating }}><Icon name="star" size={11} stroke={2} />{s.rating}</span>}</span>
+      <span class="mx-rate-cell">{s.rating > 0 && <span class={`mx-rate r${s.rating}`} style={{ '--r': s.rating }}><Icon name="star" size={12} stroke={2} />{s.rating}</span>}</span>
       <span class="mx-dur">{duration(m.ms)}</span>
     </button>
   );

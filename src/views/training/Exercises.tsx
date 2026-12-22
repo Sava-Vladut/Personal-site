@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { shortDate } from '../../lib/dates';
 import { KINDS, type Move } from '../../lib/fitness';
 import { imageOf, useExercises } from '../../lib/exercises';
+import { keepOnLeave, kept } from '../../lib/router';
 import { trendOf, type MoveStats } from '../../lib/trainingStats';
 import { KIND_ICON, KIND_NAME, Power } from '../../components/fitness';
 import { Icon } from '../../components/icons';
+import { SearchField } from '../../components/SearchField';
 import { count, t } from '../../lib/i18n';
 import { Spark } from './charts';
 import { fmtKg } from './parts';
@@ -34,7 +36,11 @@ export const BestOf = ({ m }: { m: MoveStats }) => (m.best1rm
 
 /** Every exercise you've done, by kind, the most done first, each with its best and how it's going. */
 export function Exercises({ moves, onOpen }: { moves: MoveStats[]; onOpen: (id: string) => void }) {
-  const [q, setQ] = useState('');
+  // back on the page, the search is as it was left
+  const [q, setQ] = useState(() => kept<{ q: string }>('training-exercises').q ?? '');
+  const now = useRef(q);
+  now.current = q;
+  useEffect(() => keepOnLeave(() => ({ 'training-exercises': { q: now.current } })), []);
   const pictures = usePictures();
   const found = useMemo(() => {
     const terms = fold(q).split(' ').filter(Boolean);
@@ -45,10 +51,7 @@ export function Exercises({ moves, onOpen }: { moves: MoveStats[]; onOpen: (id: 
   return (
     <div class="tr-exercises">
       {moves.length > 8 && (
-        <label class="search tr-search">
-          <Icon name="search" size={18} />
-          <input type="search" value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder={t('Find an exercise')} aria-label={t('Find an exercise')} autocomplete="off" enterKeyHint="search" />
-        </label>
+        <SearchField class="tr-search" value={q} onInput={setQ} label={t('Find an exercise')} />
       )}
       {!found.length ? (
         <div class="empty-note center">

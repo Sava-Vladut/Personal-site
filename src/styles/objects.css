@@ -73,7 +73,7 @@
 
 /* ---------- the library card, tucked into its pocket ---------- */
 
-.due { position: relative; margin-top: 20px; isolation: isolate; }
+.due { position: relative; max-width: 560px; margin-top: 20px; isolation: isolate; }
 .due-card {
   --ink-blue: var(--stamp-blue); --rule: rgb(70 100 165 / 0.32); --margin: rgb(196 60 50 / 0.55);
   position: relative; z-index: 1; margin: 0 16px; padding: 14px 16px 62px; border-radius: var(--r-xs);
@@ -94,7 +94,10 @@
 .due-rows li { min-height: 36px; border-bottom: 1px solid var(--rule); }
 .due-rows li > :first-child { align-self: stretch; display: flex; align-items: center; border-right: 1px solid var(--margin); }
 .due-date { min-width: 0; }
+.due-rows li:is(.due-pages, :has(.stamp-field)) { min-height: var(--h-m); }
 .due-rows li.due-pages { grid-template-columns: minmax(0, 1fr) auto; }
+/* the page numbers hit the whole height of their row */
+.due-field { display: inline-flex; align-items: center; height: var(--h-m); cursor: text; }
 .due-rows li.due-pages > :first-child { border-right: 0; padding-left: 0; }
 .due-what { min-width: 0; font-size: var(--text-m); font-weight: var(--w-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .due-note { color: inherit; text-decoration: underline dotted 1px; text-underline-offset: 3px; }
@@ -228,9 +231,10 @@
 
 /* keeping music that's waiting in your notes */
 .mini-keep {
-  flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
   background: var(--ink); color: var(--on-ink); transition: scale var(--dur-3) var(--spring);
 }
+.mini-keep::before { content: ''; position: absolute; inset: -7px; } /* hits 44 × 44 */
 .mini-keep:active { scale: 0.88; transition-duration: var(--dur-0); }
 .section-title > svg { vertical-align: -3px; margin-right: 4px; }
 
@@ -260,12 +264,12 @@
 
 .journal-top.media-top { padding-bottom: 14px; margin-bottom: 2px; }
 .media-top .page-head { margin-bottom: 12px; }
-.media-top :is(.seg, .stat) { background: color-mix(in oklab, var(--surface-2) 60%, var(--bg)); } /* opaque: no re-blurring the moving sky */
+.media-top :is(.seg, .stat, .search) { background: color-mix(in oklab, var(--surface-2) 60%, var(--bg)); } /* opaque: no re-blurring the moving sky */
 .media-top .search { margin: 10px 0 0; animation: rise-in var(--dur-3) var(--ease-emph) backwards; }
 .media-panel { animation: fade-in var(--dur-2) ease-out; }
 
-/* the records and the shelf: the sky holds the title, a line of numbers, the tabs and the search (Docs and Repos keep the
-   .media-top version, with number boxes) */
+/* the records and the shelf: the sky holds the title, a line of numbers, the tabs and the search (Repos keeps the
+   .media-top version, with no tabs) */
 .journal-top.media-head { padding-bottom: 14px; margin-bottom: 18px; }
 .journal-top.media-head .page-head { margin-bottom: 12px; }
 .media-head :is(.seg, .search) { background: color-mix(in oklab, var(--surface-2) 60%, var(--bg)); } /* opaque, as above */
@@ -280,10 +284,6 @@
 /* a row of small numbers, each popping in after the last (the .stat itself is in app.css) */
 .media-stats { display: flex; gap: 6px; margin-bottom: 8px; }
 .media-stats > .stat { flex: 1 1 0; box-shadow: 0 8px 22px -16px color-mix(in oklab, var(--sky) 70%, transparent); }
-
-/* filters on one line that scrolls sideways (Repos) */
-.chips.media-filters { margin-block: 10px 0; gap: 6px; }
-.chips.media-filters .chip { height: var(--h-s); padding: 0 11px; font-size: var(--text-m); }
 
 .media-panel .section { margin-top: 14px; }
 .media-panel .section-title { margin-bottom: 6px; }

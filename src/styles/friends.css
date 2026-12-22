@@ -60,6 +60,12 @@
   transition: background-color var(--dur-1), scale var(--dur-3) var(--spring);
 }
 @media (hover: hover) { .wf-pip:hover { background: color-mix(in oklab, var(--c) 30%, var(--surface-2)); } }
+/* fingers: 44px from one to the next */
+@media (pointer: coarse) {
+  .wf-pips { gap: 10px; }
+  .wf-pip { position: relative; min-width: var(--h-s); height: var(--h-s); }
+  .wf-pip::before { content: ''; position: absolute; inset: -5px; }
+}
 .wf-pip:active { scale: 0.94; transition: background-color var(--dur-1), scale var(--dur-0) var(--ease); }
 .wf-pip:focus-visible, .wf-rk:focus-visible, .wf-rk-main:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: var(--r-s); }
 

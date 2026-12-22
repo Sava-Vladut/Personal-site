@@ -148,10 +148,10 @@ export interface YearDays {
   error: string | null;
 }
 
-/** A year in days. Its months are all asked at once, the newest first, and each fills in as it arrives. */
-export function useYearDays(channel: string, user: string, year: number, all: string[]): YearDays {
+/** A year in days. Its months are all asked at once, the newest first, and each fills in as it arrives; changing `again` asks once more. */
+export function useYearDays(channel: string, user: string, year: number, all: string[], again = 0): YearDays {
   const want = useMemo(() => all.filter((m) => m.startsWith(`${year}-`)).reverse(), [all, year]);
-  const key = `${channel}|${user}|${year}|${want.join()}`;
+  const key = `${channel}|${user}|${year}|${want.join()}|${again}`;
   const [got, setGot] = useState<{ key: string; by: Record<string, Days>; failed: string[]; error: string | null }>({ key, by: {}, failed: [], error: null });
   useEffect(() => {
     let live = true;

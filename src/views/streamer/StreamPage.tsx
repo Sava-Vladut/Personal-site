@@ -2,6 +2,7 @@
 // ended, its viewers over its length with the game changes, followers and title changes along them, then its titles
 // and games; beside them, its video and the clips made during it.
 import { useState } from 'preact/hooks';
+import { navigate } from '../../lib/router';
 import { formatDate, timeLabel } from '../../lib/dates';
 import { boxArt, clipsDuring, followersOver, gameName, hours, playedIn, watchedIn, type Stream, type Streamer as Data } from '../../lib/streamer';
 import { compact } from '../../lib/twitch';
@@ -348,6 +349,7 @@ function Video({ d, s, thumb }: { d: Data; s: Stream; thumb: string | null }) {
           </a>
         </>
       )}
+      {s.live && <button class="btn btn-quiet" onClick={() => navigate(`watch?channel=${d.login}`)}><Icon name="player-play" size={18} /> {t('Watch here')}</button>}
       {s.views !== undefined && <p class="sr-small">{t('{n} views of the VOD', { n: num(s.views) })}</p>}
     </section>
   );

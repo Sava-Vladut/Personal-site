@@ -6,9 +6,11 @@ import { hoursText, useGlops, type GlopsDay, type GlopsStats } from '../lib/glop
 import { barPath, ChartCard, CountUp, HeatLegend, RevealStack, TipRow, tipProps, useWidth, type Table } from '../components/charts';
 import { Busy, evenTop, minuteBuckets, OnlineCard, Spread } from '../components/playerCharts';
 import { PageHead } from '../components/PageHead';
-import { Icon, type UiName } from '../components/icons';
+import { Icon } from '../components/icons';
 import { Sky } from '../components/Sky';
+import { StatGhosts } from '../components/StatGhosts';
 import { LOCALE, t } from '../lib/i18n';
+import { Tile } from './stats/parts';
 import '../styles/stats.css';
 import '../styles/glops.css';
 
@@ -26,7 +28,7 @@ function useAccent() {
 
 export function Glops({ switcher }: { switcher?: ComponentChildren }) {
   useAccent();
-  const { data, error, loading } = useGlops();
+  const { data, error, retry } = useGlops();
 
   return (
     <div class="page stats-page gl-page">
@@ -35,6 +37,8 @@ export function Glops({ switcher }: { switcher?: ComponentChildren }) {
         <PageHead
           title={switcher ? t('Game statistics') : t('Global Ops')}
           back={() => goBack()}
+          wheel
+          world="hope-interest"
           subtitle={data ? t('Offline since {date}', { date: dateOf(data.now) }) : t('Global Ops is offline')}
         />
         {switcher}
@@ -43,14 +47,15 @@ export function Glops({ switcher }: { switcher?: ComponentChildren }) {
       {!data ? (
         error ? (
           <div class="empty fade-arrive-soft">
-            <h2 class="title-s">{t('No player stats')}</h2>
+            <h2 class="title-s">{t('Couldn’t load the player stats')}</h2>
             <p>{error}</p>
+            <button class="btn btn-quiet" onClick={retry}><Icon name="refresh" size={18} /> {t('Try again')}</button>
           </div>
         ) : (
-          <p class="empty-note center loading-note">{loading ? t('Loading…') : ''}</p>
+          <StatGhosts top={142} tiles={6} />
         )
       ) : (
-        <Board data={data} />
+        <div class="tab-panel"><Board data={data} /></div>
       )}
     </div>
   );
@@ -61,7 +66,7 @@ function Board({ data }: { data: GlopsStats }) {
   const avg = data.sessions ? data.onlineMin / data.sessions : 0;
   return (
     <RevealStack>
-      <section class="card gl-offline" role="status">
+      <section class="card gl-offline wide" role="status">
         <h3 class="chart-title">{t('Global Ops is offline')}</h3>
         <p>{t('The game and its servers were taken down on {date}. These are the final stats, from {since} to the end.', { date: dateOf(data.now), since: dateOf(data.since) })}</p>
       </section>
@@ -78,15 +83,15 @@ function Board({ data }: { data: GlopsStats }) {
       </section>
 
       <div class="tiles">
-        <Tile k={0} icon="trophy" label={t('Most online')} value={num(data.peak.online.n)} sub={dateOf(data.peak.online.at)} />
-        <Tile k={1} icon="crown" label={t('Most in a match')} value={num(data.peak.playing.n)} sub={dateOf(data.peak.playing.at)} />
-        <Tile k={2} icon="users" label={t('Visits')} value={num(data.sessions)} sub={t('{n} players', { n: num(data.visitors) })} />
+        <Tile k={0} icon="trophy" label={t('Most online')} value={data.peak.online.n} sub={dateOf(data.peak.online.at)} />
+        <Tile k={1} icon="crown" label={t('Most in a match')} value={data.peak.playing.n} sub={dateOf(data.peak.playing.at)} />
+        <Tile k={2} icon="users" label={t('Visits')} value={data.sessions} sub={t('{n} players', { n: num(data.visitors) })} />
         <Tile k={3} icon="clock" label={t('Hours played')} value={hoursText(data.playMin)} sub={t('{n} matches joined', { n: num(data.plays) })} />
         <Tile k={4} icon="hourglass" label={t('Average visit')} value={avg ? hoursText(avg) : '—'} sub={t('longest {time}', { time: data.longest.min ? hoursText(data.longest.min) : '—' })} />
-        <Tile k={5} icon="calendar" label={t('Last day')} value={num(last?.visitors ?? 0)} sub={t('{n} new · {m} at once', { n: last?.new ?? 0, m: last?.peak ?? 0 })} />
+        <Tile k={5} icon="calendar" label={t('Last day')} value={last?.visitors ?? 0} sub={t('{n} new · {m} at once', { n: last?.new ?? 0, m: last?.peak ?? 0 })} />
       </div>
 
-      <OnlineCard now={data.now} series={data.series} />
+      <OnlineCard now={data.now} series={data.series} wide />
       <DaysCard days={data.days} now={data.now} />
 
       <ChartCard title={t('Busy hours')} sub={t('Hours played by day and time, in your time zone')} legend={<HeatLegend />}>
@@ -101,23 +106,10 @@ function Board({ data }: { data: GlopsStats }) {
         empty={t('Visits show up here once people leave the game.')}
       />
 
-      <p class="gl-note">
+      <p class="gl-note wide">
         {t('Online means the game is open in a browser; in a match means playing on one of the servers. Players are told apart by a scrambled form of their address, never the address itself, and no names are kept.')}
       </p>
     </RevealStack>
-  );
-}
-
-function Tile({ icon, label, value, sub, k }: { icon: UiName; label: string; value: string; sub: string; k: number }) {
-  return (
-    <div class="tile" style={{ '--k': k }}>
-      <div class="tile-top">
-        <span class="tile-ico"><Icon name={icon} size={14} stroke={2} /></span>
-        <span class="tile-label">{label}</span>
-      </div>
-      <div class="tile-value">{value}</div>
-      <div class="tile-sub">{sub}</div>
-    </div>
   );
 }
 

@@ -13,7 +13,7 @@ export function StatusPage() {
     <div class="page stats-page status-page">
       <div class="journal-top stats-top" style={{ '--sky': `var(--emo-${WORLD})` }}>
         <Sky world={WORLD} />
-        <PageHead title={t('Public status')} back={() => goBack()} subtitle={t('One link that always shows your latest check-in')} />
+        <PageHead title={t('Public status')} back={() => goBack()} wheel world={WORLD} subtitle={t('One link that always shows your latest check-in')} />
       </div>
       <section class="card status-panel-card">
         <StatusPanel />

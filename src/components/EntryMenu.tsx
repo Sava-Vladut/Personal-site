@@ -95,6 +95,17 @@ export async function toggleHighlight(e: Entry) {
   toast(highlighted ? t('Highlighted') : t('Highlight removed'), { label: t('Undo'), run: () => saveEntry({ ...saved, highlighted: !highlighted }) });
 }
 
+/** Keeps a copy of a note, right after it, with a toast to open it. */
+export async function duplicateEntry(e: Entry) {
+  const now = Date.now();
+  try {
+    const copy = await saveEntry({ ...e, share: null, id: uid(), title: e.title.trim() ? t('{title} (copy)', { title: e.title.trim() }) : '', time: e.time + 1, created: now, updated: now });
+    toast(t('Note duplicated'), { label: t('Open'), run: () => navigate('note/' + copy.id) });
+  } catch {
+    toast(t('Couldn’t save this note. Try again.'));
+  }
+}
+
 /** The options for the entry that was held. Rendered once, by the app. */
 export function EntryMenu() {
   const m = menu$.use();
@@ -119,11 +130,6 @@ export function EntryMenu() {
   // the words as they read, without the Markdown or the tags' ids (`@[person:…|Ana]` is Ana)
   const shareText = [entry.title.trim(), text].filter(Boolean).join('\n\n');
 
-  const duplicate = async () => {
-    const now = Date.now();
-    const copy = await saveEntry({ ...entry, share: null, id: uid(), title: entry.title.trim() ? t('{title} (copy)', { title: entry.title.trim() }) : '', time: entry.time + 1, created: now, updated: now });
-    toast(t('Note duplicated'), { label: t('Open'), run: () => navigate('note/' + copy.id) });
-  };
   const copyText = async () => {
     try {
       await navigator.clipboard.writeText(shareText);
@@ -137,7 +143,7 @@ export function EntryMenu() {
   const actions: { icon: UiName; label: string; run: () => unknown; danger?: boolean }[] = [];
   if (isNote) actions.push({ icon: entry.pinned ? 'pinned-off' : 'pin', label: entry.pinned ? t('Unpin') : t('Pin to the top'), run: () => { haptic(); return togglePin(entry); } });
   if (isNote) actions.push({ icon: 'highlight', label: entry.highlighted ? t('Remove highlight') : t('Highlight note'), run: () => { haptic(); return toggleHighlight(entry); } });
-  if (isNote) actions.push({ icon: 'copy-plus', label: t('Duplicate'), run: duplicate });
+  if (isNote) actions.push({ icon: 'copy-plus', label: t('Duplicate'), run: () => duplicateEntry(entry) });
   if (shareText) actions.push({ icon: 'copy', label: t('Copy text'), run: copyText });
   if (shareText && 'share' in navigator) actions.push({ icon: 'share', label: t('Share'), run: share });
   actions.push({ icon: 'trash', label: isNote ? t('Delete note') : t('Delete check-in'), run: () => { haptic(12); return removeEntry(entry); }, danger: true });

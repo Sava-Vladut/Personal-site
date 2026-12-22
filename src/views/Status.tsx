@@ -82,19 +82,28 @@ export function Status({ token }: { token: string }) {
     return () => void (before && meta?.setAttribute('content', before));
   }, [em?.core]);
 
+  // the shape of what's coming: the orb, the feeling and how strong it is
+  if (state === 'loading')
+    return (
+      <main class="app route-shared route-status">
+        <div class="status-view">
+          <div class="status-top" />
+          <div class="status-hero status-ghosts" role="status" aria-label={t('Loading…')}><span class="ghost" /><span class="ghost" /><span class="ghost" /></div>
+        </div>
+      </main>
+    );
+
   if (typeof state === 'string' || !em || !c) {
-    const title = state === 'gone' ? t('This status isn’t shared') : state === 'error' ? t('Couldn’t load this status') : state === 'loading' ? '' : t('No check-in yet');
+    const title = state === 'gone' ? t('This status isn’t shared') : state === 'error' ? t('Couldn’t load this status') : t('No check-in yet');
     return (
       <main class="app route-shared route-status">
         <div class="status-view is-empty">
-          {state === 'loading' ? <span class="status-loading" aria-label={t('Loading…')} /> : (
             <div class="empty">
               <h2 class="title-s">{title}</h2>
               {state === 'gone' && <p>{t('The link may have been stopped, or it was typed wrong.')}</p>}
               {state === 'error' && <><p>{t('Check your connection and try again.')}</p><button class="btn btn-quiet" onClick={() => location.reload()}><Icon name="refresh" size={18} /> {t('Try again')}</button></>}
               {typeof state === 'object' && <p>{owner ? t('{name} hasn’t checked in yet. This page shows the next one by itself.', { name: owner }) : t('This page shows the next check-in by itself.')}</p>}
             </div>
-          )}
           {typeof state === 'object' && state.countdowns?.map((c) => <Countdown key={c.start + ':' + c.end} c={c} />)}
         </div>
       </main>

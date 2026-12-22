@@ -9,7 +9,7 @@ import { NavWheel } from './NavWheel';
 import { Sky } from './Sky';
 
 // the things to add, round the wheel; each wears a world's colour
-const ADD: WheelNode[] = [
+export const ADD: WheelNode[] = [
   { id: 'note', name: t('Note'), sub: t('Write about your day'), icon: 'pencil', hue: 'hope-interest', to: 'note/new' },
   { id: 'check-in', name: t('Check-in'), sub: t('How you feel right now'), icon: 'mood-plus', hue: 'calm-safety', to: 'tracker' },
   { id: 'person', name: t('Person'), sub: t('Someone who matters'), icon: 'user-plus', hue: 'love-connection', to: 'person/new' },

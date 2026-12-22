@@ -237,6 +237,10 @@
 .tr-sets li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: var(--text-m); font-variant-numeric: tabular-nums; }
 .tr-sets li.skipped { color: var(--ink-3); }
 .tr-sets li.skipped .tr-set-text { text-decoration: line-through; }
+.tr-goal-of > svg { color: var(--accent); vertical-align: -2px; }
+/* its sets being put right: the rows a workout has while it goes on */
+.tr-edit-item { padding: 12px; }
+.tr-edit-item > .wo-add-set { margin-top: 10px; }
 .tr-mark {
   display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal;
   font-size: var(--text-xs); font-weight: var(--w-bold); line-height: 1; background: var(--surface-2); color: var(--ink-2);

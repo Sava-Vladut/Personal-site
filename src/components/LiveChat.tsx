@@ -5,7 +5,9 @@ import { ChatText } from './ChatText';
 import { loadEmotes } from '../lib/chatlogs';
 import type { Emotes } from '../lib/emotes';
 import { bigEmote, nameColor, readChat, recentLines, type ChannelInfo, type ChatEvent, type ChatLine, type ChatStatus } from '../lib/twitchChat';
-import { navigate } from '../lib/router';
+import { navigate, pushBack } from '../lib/router';
+import { timeLabel } from '../lib/dates';
+import { focusIn, giveBack } from './Sheet';
 import { t } from '../lib/i18n';
 
 /*
@@ -186,6 +188,18 @@ const Line = memo(function Line({ line: l, emotes, badges }: { line: ChatLine; e
 function PeekCard({ peek, lines, emotes, info, channel, close }: {
   peek: Peek; lines: ChatLine[]; emotes: Emotes | null; info: ChannelInfo | null; channel: string; close: () => void;
 }) {
+  const card = useRef<HTMLDivElement>(null);
+  // like a sheet: the back button closes it, and the focus comes in and goes back where it was
+  useEffect(() => {
+    const release = pushBack(close);
+    const prev = document.activeElement as HTMLElement | null;
+    const el = card.current;
+    focusIn(el);
+    return () => {
+      release();
+      giveBack(prev, el);
+    };
+  }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && close();
     addEventListener('keydown', key);
@@ -194,7 +208,7 @@ function PeekCard({ peek, lines, emotes, info, channel, close }: {
 
   if (peek.kind === 'emote') {
     return (
-      <div class="lc-peek" role="dialog" aria-label={peek.name}>
+      <div class="lc-peek" ref={card} tabIndex={-1} role="dialog" aria-label={peek.name}>
         <button class="lc-peek-x" onClick={close} aria-label={t('Close')}><Icon name="x" size={18} /></button>
         <div class="lc-peek-emote">
           <img src={peek.src} alt={peek.name} />
@@ -206,7 +220,7 @@ function PeekCard({ peek, lines, emotes, info, channel, close }: {
   const theirs = lines.filter((l) => l.u === peek.login);
   const last = theirs[theirs.length - 1];
   return (
-    <div class="lc-peek" role="dialog" aria-label={last?.n ?? peek.login}>
+    <div class="lc-peek" ref={card} tabIndex={-1} role="dialog" aria-label={last?.n ?? peek.login}>
       <button class="lc-peek-x" onClick={close} aria-label={t('Close')}><Icon name="x" size={18} /></button>
       <p class="lc-peek-who">
         {last && <Badges list={last.b} badges={info?.badges ?? null} />}
@@ -216,7 +230,7 @@ function PeekCard({ peek, lines, emotes, info, channel, close }: {
         {theirs.length === 0 && <p class="lc-empty">{t('Nothing from them in the chat shown here.')}</p>}
         {theirs.slice(-20).map((l) => (
           <p class={l.gone ? 'gone' : ''}>
-            <time>{new Date(l.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>{' '}
+            <time>{timeLabel(l.t)}</time>{' '}
             <ChatText text={l.m || l.note || ''} own={l.e} emotes={emotes} />
           </p>
         ))}

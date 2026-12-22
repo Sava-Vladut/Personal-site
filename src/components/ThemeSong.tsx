@@ -5,6 +5,7 @@ import type { Music, Person } from '../lib/store';
 import { toast, useSongs } from '../lib/store';
 import { Icon } from './icons';
 import { MusicDeck, MusicThing, musicSub } from './music';
+import { SearchField } from './SearchField';
 import { Sheet } from './Sheet';
 import { SpotifySheet } from './SpotifySheet';
 import { t } from '../lib/i18n';
@@ -79,12 +80,7 @@ function ThemeSheet({ open, p, first, onClose, onPick, onSpotify }: {
     <Sheet open={open} onClose={onClose} tall title={t('{name}’s theme song', { name: first })}>
       <div class="theme-pick">
         <button class="btn btn-quiet block" onClick={onSpotify}><Icon name="brand-spotify" size={18} /> {t('Find it on Spotify')}</button>
-        {songs.length > 4 && (
-          <label class="search">
-            <Icon name="search" size={18} />
-            <input type="search" placeholder={t('Search your music')} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={t('Search your music')} />
-          </label>
-        )}
+        {songs.length > 4 && <SearchField value={q} onInput={setQ} label={t('Search your music')} />}
         {a.length > 0 && (
           <section class="fade-arrive-soft">
             <h3 class="section-title">{t('Brings {name} to mind', { name: first })}</h3>
@@ -98,7 +94,12 @@ function ThemeSheet({ open, p, first, onClose, onPick, onSpotify }: {
           </section>
         )}
         {!songs.length && <p class="muted small fade-arrive-soft">{t('Nothing in your music yet. Find it on Spotify, or paste a Spotify link there.')}</p>}
-        {!!songs.length && !a.length && !b.length && <p class="muted small fade-arrive-soft">{t('Nothing matches “{q}”.', { q: q.trim() })}</p>}
+        {!!songs.length && !a.length && !b.length && (
+          <div class="empty-note center">
+            <p>{t('Nothing matches “{q}”.', { q: q.trim() })}</p>
+            <button class="btn btn-quiet" onClick={() => setQ('')}>{t('Clear search')}</button>
+          </div>
+        )}
       </div>
     </Sheet>
   );

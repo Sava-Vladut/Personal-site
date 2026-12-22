@@ -10,6 +10,7 @@ import { Mark } from './Mark';
 import { Unfold } from './Unfold';
 import UI from '../data/ui-icons.json';
 import { svgInner } from '../lib/icons';
+import { keepOnLeave, kept } from '../lib/router';
 import { t } from '../lib/i18n';
 import '../styles/learn.css';
 import '../styles/icon-motion.css';
@@ -167,11 +168,11 @@ export function GroupHead({ hue, title, motto, about, count }: {
 }) {
   return (
     <header class="lrn-group-head">
-      <h3 class="lrn-group-title">
+      <h2 class="lrn-group-title">
         {hue && <i class="lrn-dot" style={{ '--c': `var(--emo-${hue})` }} aria-hidden="true" />}
         <span class="lrn-group-name">{title}</span>
         <span class="lrn-count">{count}</span>
-      </h3>
+      </h2>
       {motto && <p class="lrn-group-motto">{motto}</p>}
       {about != null && about !== false && <p class="lrn-group-about">{about}</p>}
     </header>
@@ -431,6 +432,15 @@ export function LensSwitch<T extends string>({ label, value, options, onChange }
       </p>
     </div>
   );
+}
+
+/** The page's search, still there when Back returns to the page. */
+export function useKeptSearch(key: string): [string, (q: string) => void] {
+  const [q, setQ] = useState(() => kept<{ q: string }>(key).q ?? '');
+  const now = useRef(q);
+  now.current = q;
+  useEffect(() => keepOnLeave(() => ({ [key]: { q: now.current } })), []);
+  return [q, setQ];
 }
 
 /**

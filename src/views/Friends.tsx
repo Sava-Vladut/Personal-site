@@ -13,7 +13,8 @@ import { PageHead } from '../components/PageHead';
 import { LearnShare, SharedEntry, ShareButton, onSharedLink, type ShareTarget } from '../components/LearnShare';
 import { Sky } from '../components/Sky';
 import { SortChip } from '../components/collection';
-import { Aside, Caption, DetailHead, GroupHead, Ico, LensSwitch, LinkRow, Meter, Option, Row, Tally, Today, jumpTop, playIcon, shuffle, useLive, useLocal } from '../components/learn';
+import { SearchField } from '../components/SearchField';
+import { Aside, Caption, DetailHead, GroupHead, Ico, LensSwitch, LinkRow, Meter, Option, Row, Tally, Today, jumpTop, playIcon, shuffle, useLive, useKeptSearch, useLocal } from '../components/learn';
 import '../styles/stats.css';
 import '../styles/friends.css';
 
@@ -214,12 +215,12 @@ function Connections({ open, openLaw, openTrap }: { open: (x: Principle) => void
   return (
     <section class="card lrn-card">
       <header class="lrn-card-head">
-        <h3 class="lrn-card-title">{t('Connections')}</h3>
+        <h2 class="lrn-card-title">{t('Connections')}</h2>
         <p class="lrn-card-sub">{t('{laws} laws of power answered, {traps} mind traps disarmed', { laws: ANSWERED.length, traps: DISARMED.length })}</p>
       </header>
       {laws.length > 0 && (
         <div class="wf-conn">
-          <h4 class="kicker wf-conn-h">{t('Compared with the laws of power')}</h4>
+          <h3 class="kicker wf-conn-h">{t('Compared with the laws of power')}</h3>
           <p class="wf-conn-sub">{t('The laws of power the principles answer. Tap a law to read it, a number to open its principle.')}</p>
           <ol class="ranked">
             {laws.map(({ law, list }) => (
@@ -246,7 +247,7 @@ function Connections({ open, openLaw, openTrap }: { open: (x: Principle) => void
       )}
       {traps.length > 0 && (
         <div class="wf-conn">
-          <h4 class="kicker wf-conn-h">{t('The mind traps they disarm')}</h4>
+          <h3 class="kicker wf-conn-h">{t('The mind traps they disarm')}</h3>
           <p class="wf-conn-sub">{t('The biases the principles work against most. Tap one to read it in Mind traps.')}</p>
           <ol class="ranked">
             {traps.map(({ trap, list }) => (
@@ -442,7 +443,7 @@ export function Friends({ query: params }: { query: URLSearchParams }) {
   const [filter, setFilter] = usePref<Filter>('friends-part', 'all', FILTERS);
   const [sort, setSort] = usePref<Sort>('friends-sort', 'n', SORTS);
   const [lens, setLens] = usePref<Lens>('friends-lens', 'why', LENSES);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useKeptSearch('friends');
   const [practice, toggle, tried] = usePractice();
   const body = useRef<HTMLDivElement>(null);
   // the Practising chip's check draws itself on when you pick it (not when the page opens with it picked)
@@ -514,7 +515,7 @@ export function Friends({ query: params }: { query: URLSearchParams }) {
     <div class="page lrn-page friends-page" style={{ '--accent': `var(--emo-${WORLD})` }}>
       <div class="journal-top lrn-top" style={{ '--sky': `var(--emo-${WORLD})` }}>
         <Sky world={WORLD} />
-        <PageHead title={t('Win friends')} back={onSharedLink ? undefined : () => goBack()} actions={<ShareButton onClick={() => setSharing({ path: 'friends', title: t('Win friends') })} />} subtitle={t('The 30 principles: why they work and how to practise them')} />
+        <PageHead title={t('Win friends')} back={onSharedLink ? undefined : () => goBack()} wheel={!onSharedLink} world={WORLD} actions={<ShareButton onClick={() => setSharing({ path: 'friends', title: t('Win friends') })} />} subtitle={t('The 30 principles: why they work and how to practise them')} />
         <div class="media-stats stats-figures">
           <span class="stat" style={{ '--i': 0 }}>
             <b>{practising}<em class="stat-aside">/{PRINCIPLES.length}</em></b>
@@ -529,13 +530,10 @@ export function Friends({ query: params }: { query: URLSearchParams }) {
             <small>{t('Levers from psychology')}</small>
           </span>
         </div>
-        <label class="search">
-          <Ico name="search" size={18} />
-          <input type="search" value={query} onInput={(e) => setQuery(e.currentTarget.value)} placeholder={t('Search principles, levers or things to try')} aria-label={t('Search principles, levers or things to try')} />
-        </label>
+        <SearchField value={query} onInput={setQuery} label={t('Search principles, levers or things to try')} />
       </div>
 
-      <div class="lrn">
+      <div class={`lrn${query.trim() ? ' is-searching' : ''}`}>
         <div class="lrn-side">
           <Today
             kicker={t('Principle of the day')}
@@ -550,7 +548,7 @@ export function Friends({ query: params }: { query: URLSearchParams }) {
 
           <section class="card lrn-card">
             <header class="lrn-card-head">
-              <h3 class="lrn-card-title">{t('Where to start')}</h3>
+              <h2 class="lrn-card-title">{t('Where to start')}</h2>
               <p class="lrn-card-sub">{t('Every principle by how hard it is and how often it comes up')}</p>
             </header>
             <StartMap practice={practice} open={openPrinciple} />
@@ -558,7 +556,7 @@ export function Friends({ query: params }: { query: URLSearchParams }) {
 
           <section class="card lrn-card">
             <header class="lrn-card-head">
-              <h3 class="lrn-card-title">{t('Name the principle')}</h3>
+              <h2 class="lrn-card-title">{t('Name the principle')}</h2>
               <p class="lrn-card-sub">{t('Which principle is at work?')}</p>
             </header>
             <NameThePrinciple open={openPrinciple} />
@@ -605,7 +603,7 @@ export function Friends({ query: params }: { query: URLSearchParams }) {
               </div>
             )}
             {!shown.length && (
-              <div class="empty-note">
+              <div class="empty-note center">
                 <p>
                   {filter === 'practising' && !query.trim()
                     ? t('Nothing in practice yet. Open a principle and tap “Practise this”.')

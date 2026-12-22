@@ -55,8 +55,9 @@ export function Countdown() {
         <PageHead
           title={t('Countdowns')}
           back={() => goBack()}
+          wheel world={WORLD}
           subtitle={live.length ? count(live.length, 'countdown running', 'countdowns running') : t('Count the days to something, and change when')}
-          actions={<button class="glass glass-btn round" onClick={() => edit(null)} aria-label={t('New countdown')} title={t('New countdown')}><Icon name="plus" /></button>}
+          actions={<button class="icon-btn" onClick={() => edit(null)} aria-label={t('New countdown')} title={t('New countdown')}><Icon name="plus" /></button>}
         />
       </div>
 
@@ -157,7 +158,7 @@ function CountdownSheet({ open, value, onClose }: { open: boolean; value: C | nu
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [hidden, setHidden] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | 'save' | 'remove'>(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -176,7 +177,7 @@ function CountdownSheet({ open, value, onClose }: { open: boolean; value: C | nu
   const s = new Date(start).getTime(), e = new Date(end).getTime();
   const ok = Number.isFinite(s) && Number.isFinite(e) && e > s;
   const run = async (work: () => Promise<void>, done: string) => {
-    setBusy(true);
+    setBusy('save');
     setError('');
     try {
       await work();
@@ -193,7 +194,7 @@ function CountdownSheet({ open, value, onClose }: { open: boolean; value: C | nu
   const remove = async () => {
     if (!value) return;
     const { id, name: was, start: from, end: to, hidden: hid } = value;
-    setBusy(true);
+    setBusy('remove');
     setError('');
     try {
       await removeCountdown(id);
@@ -213,8 +214,8 @@ function CountdownSheet({ open, value, onClose }: { open: boolean; value: C | nu
       title={value ? t('Change the countdown') : t('New countdown')}
       footer={
         <div class="row gap-s">
-          {value && <button class="btn btn-quiet danger" onClick={remove} disabled={busy}><Icon name="trash" size={18} /> {t('Remove')}</button>}
-          <button class="btn btn-primary grow" onClick={save} disabled={!ok || busy}>{value ? t('Save') : t('Start')}</button>
+          {value && <button class="btn btn-quiet danger" onClick={remove} disabled={!!busy}><Icon name="trash" size={18} /> {t('Remove')}</button>}
+          <button class="btn btn-primary grow" onClick={save} disabled={!ok || !!busy}>{busy === 'save' ? t('Saving…') : value ? t('Save') : t('Start')}</button>
         </div>
       }
     >

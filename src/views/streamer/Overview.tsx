@@ -2,6 +2,7 @@
 // month by month, the latest streams, who it is with the games they play most, how a stream usually goes, and clips.
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
+import { navigate } from '../../lib/router';
 import { formatDate } from '../../lib/dates';
 import { boxArt, clock, hours, knownFrom, lifetime, overTime, sums, unitFor, type Period } from '../../lib/streamer';
 import { compact } from '../../lib/twitch';
@@ -132,6 +133,7 @@ function LivePanel({ d }: Ctx) {
         <b>{live.game ?? t('No category')}</b>
         {live.title && <span>{live.title}</span>}
       </p>
+      <button class="btn btn-quiet sr-live-here" onClick={() => navigate(`watch?channel=${d.login}`)}><Icon name="player-play" size={18} /> {t('Watch here')}</button>
     </section>
   );
 }

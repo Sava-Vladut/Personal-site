@@ -117,6 +117,8 @@ export interface CloneJob { id: number; name: string; path: string; state: 'runn
 export const cloneRepo = (id: number | string) => once<CloneJob>(`/repos/${id}/clone`, 'POST');
 export const listClones = () => get<{ items: CloneJob[] }>('/clones');
 const readmes = new Map<string, Promise<{ text: string | null }>>();
+/** The first lines of the READMEs the list has shown, by repo: coming back, each row is as tall as it was left. */
+export const excerpts = new Map<string, string>();
 export const getReadme = (id: number | string) => {
   const key = String(id);
   let request = readmes.get(key);
@@ -137,7 +139,9 @@ let inflight: Promise<GhRepo[]> | null = null;
 const FRESH = 5 * 60_000;
 
 /** The repo list's cache lives only as long as the page: disconnecting forgets it. */
-export const forgetRepos = () => { cached = null; readmes.clear(); };
+export const forgetRepos = () => { cached = null; readmes.clear(); excerpts.clear(); };
+/** The list as it was last read this visit, to draw at once on coming back to it. */
+export const cachedRepos = () => cached?.items ?? null;
 
 export const listGhRepos = (force = false): Promise<GhRepo[]> => {
   if (!force && cached && Date.now() - cached.at < FRESH) return Promise.resolve(cached.items);

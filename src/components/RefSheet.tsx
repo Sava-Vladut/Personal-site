@@ -7,6 +7,7 @@ import { useRefs, type Ref, type RefKind } from '../lib/refs';
 import { useLocal } from './learn';
 import { Icon, type UiName } from './icons';
 import { Mark } from './Mark';
+import { SearchField } from './SearchField';
 import { Sheet } from './Sheet';
 import { t } from '../lib/i18n';
 
@@ -94,18 +95,7 @@ export function RefSheet({ kind, onClose, onPick }: { kind: RefKind | null; onCl
           );
         })}
       </div>
-      <label class="search">
-        <Icon name="search" size={18} />
-        <input
-          ref={input}
-          type="search"
-          placeholder={search}
-          value={q}
-          onInput={(e) => { setQ(e.currentTarget.value); setActive(0); }}
-          onKeyDown={onKey}
-          aria-label={search}
-        />
-      </label>
+      <SearchField value={q} onInput={(v) => { setQ(v); setActive(0); }} label={search} inputRef={input} onKeyDown={onKey} />
       {!list && <p class="hint center">{t('Loading…')}</p>}
       {list && !flat.length && <p class="hint center fade-arrive-soft">{t('Nothing with that name')}</p>}
       {/* keyed on the tab and on the list arriving, so the rows come up softly then (and not on every letter typed) */}

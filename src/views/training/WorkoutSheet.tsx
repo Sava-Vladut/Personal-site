@@ -1,7 +1,7 @@
-import { useRef, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { timeLabel } from '../../lib/dates';
-import { fmtPower, itemPower, setPower, setVolume, undone, type Routine } from '../../lib/fitness';
-import { deleteWorkout, saveRoutine, saveWorkout, toast, uid } from '../../lib/store';
+import { applyForm, blankSet, fmtPower, historyOf, itemPower, MAX_SETS, setPower, setVolume, undone, workoutPower, type Routine, type Workout } from '../../lib/fitness';
+import { deleteWorkout, saveRoutine, saveWorkout, toast, uid, useWorkouts } from '../../lib/store';
 import { navigate } from '../../lib/router';
 import { haptic } from '../../lib/haptics';
 import type { Done } from '../../lib/trainingStats';
@@ -12,6 +12,8 @@ import { Icon } from '../../components/icons';
 import { PowerGauge, Rolling } from '../../components/power';
 import { count, t } from '../../lib/i18n';
 import { FormSummary, pct } from '../../components/workout/Form';
+import { SetRows } from '../../components/workout/SetRows';
+import { itemActions } from '../../components/workout/shared';
 import { Feel, fmtKg, fmtMins, setMark, setText, whenOf, WorkoutIcon } from './parts';
 
 /** One workout, every exercise and set in it, and what can be done with it: keep it as a plan, or delete it (with Undo). */
@@ -20,17 +22,28 @@ export function WorkoutSheet({ d, records, onClose, onMove }: { d: Done | null; 
   const last = useRef(d);
   if (d) last.current = d;
   const shown = last.current;
+  // the sets being put right: a copy, which only Save writes back
+  const [draft, setDraft] = useState<Workout | null>(null);
+  const editing = d && draft?.id === d.w.id ? draft : null;
+  const close = () => {
+    setDraft(null);
+    onClose();
+  };
   return (
     <Sheet
       open={!!d}
-      onClose={onClose}
+      onClose={close}
       tall
       class="tr-w-sheet"
       title={shown ? <span class="tr-sheet-title"><WorkoutIcon icon={shown.w.icon} /> {shown.w.name || t('Workout')}</span> : ''}
       label={shown?.w.name || t('Workout')}
-      footer={shown && <Actions d={shown} onClose={onClose} />}
+      footer={shown && (editing
+        ? <EditActions was={shown.w} draft={editing} onDone={() => setDraft(null)} />
+        : <Actions d={shown} onClose={close} onEdit={() => setDraft(shown.w)} />)}
     >
-      {shown && <Body key={shown.w.id} d={shown} records={records} onMove={onMove} />}
+      {editing && shown
+        ? <EditSets w={editing} was={shown.w} update={(change) => setDraft((x) => (x?.id === shown.w.id ? change(x) : x)) /* not an Undo left over from correcting another one */} />
+        : shown && <Body key={shown.w.id} d={shown} records={records} onMove={onMove} />}
     </Sheet>
   );
 }
@@ -111,7 +124,70 @@ function Body({ d, records, onMove }: { d: Done; records: number; onMove: (id: s
   );
 }
 
-function Actions({ d, onClose }: { d: Done; onClose: () => void }) {
+/**
+ * A finished workout with its sets changed: its form is worked out again as it stood then, against the workouts before it
+ * and with a set ticked now counted along with the last one ticked. Workouts from before sets were timed have no form,
+ * and stay that way.
+ */
+function corrected(draft: Workout, was: Workout, all: Workout[]) {
+  const last = Math.max(0, ...was.items.flatMap((it) => it.sets.map((s) => s.at ?? 0)));
+  return last ? applyForm(draft, historyOf(all.filter((x) => x.start < was.start), was.id), last) : draft;
+}
+
+/** The workout's sets as they were filled in while it went on, to put a wrong number, tick or set right. */
+function EditSets({ w, was, update }: { w: Workout; was: Workout; update: (change: (x: Workout) => Workout) => void }) {
+  const all = useWorkouts();
+  const act = itemActions<Workout>(w.items, update, new Map(), true);
+  const power = useMemo(() => workoutPower(corrected(w, was, all)), [w, was, all]);
+  return (
+    <div class="tr-sheet tr-edit">
+      <p class="tr-goal-of"><Icon name="bolt" size={14} /> {t('{p} ⚡ with these sets', { p: fmtPower(power) })}</p>
+      {w.items.map((it, i) => (
+        <section key={i} class="tr-item tr-edit-item">
+          <h3 class="tr-item-name">{it.move.name}</h3>
+          <SetRows item={it} bw={w.bw} live onSets={(sets) => act.setItem(i, { ...it, sets })} onRemove={(k) => act.removeSet(i, k)} />
+          <button
+            class="wo-add-set"
+            disabled={it.sets.length >= MAX_SETS}
+            // one that was done and not written down: the last one's numbers, already ticked
+            onClick={() => act.setItem(i, { ...it, sets: [...it.sets, { ...blankSet(it.move.kind, it.sets.at(-1)), done: true }] })}
+          >
+            <Icon name="plus" size={16} />
+            {t('Add set')}
+          </button>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function EditActions({ was, draft, onDone }: { was: Workout; draft: Workout; onDone: () => void }) {
+  const all = useWorkouts();
+  const [saving, setSaving] = useState(false);
+  const sets = draft.items.reduce((n, it) => n + it.sets.filter((s) => s.done).length, 0);
+  const save = async () => {
+    if (draft === was) return onDone();
+    setSaving(true);
+    try {
+      await saveWorkout(corrected(draft, was, all));
+      haptic(10);
+      toast(t('Workout corrected'), { label: t('Undo'), run: () => saveWorkout(was) });
+      onDone();
+    } catch {
+      toast(t('Couldn’t save the workout. Try again.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      <button class="btn btn-quiet" onClick={onDone}>{t('Cancel')}</button>
+      <button class="btn btn-primary" onClick={save} disabled={!sets || saving}><Icon name="check" size={18} /> {saving ? t('Saving…') : t('Save')}</button>
+    </>
+  );
+}
+
+function Actions({ d, onClose, onEdit }: { d: Done; onClose: () => void; onEdit: () => void }) {
   const [saving, setSaving] = useState(false);
   const { w } = d;
   const remove = async () => {
@@ -131,14 +207,17 @@ function Actions({ d, onClose }: { d: Done; onClose: () => void }) {
     try {
       await saveRoutine(r);
       haptic();
-      toast(t('Saved as a plan'), { label: t('Open'), run: () => navigate('workout') });
+      toast(t('Saved as a plan'), { label: t('Open'), run: () => navigate('workout?plan=' + r.id) });
+    } catch {
+      toast(t('Couldn’t save the plan. Try again.'));
     } finally {
       setSaving(false);
     }
   };
   return (
     <>
-      <button class="btn btn-quiet danger" onClick={remove}><Icon name="trash" size={18} /> {t('Delete')}</button>
+      <button class="btn btn-quiet danger" onClick={remove} aria-label={t('Delete workout')} title={t('Delete workout')}><Icon name="trash" size={18} /></button>
+      <button class="btn btn-quiet" onClick={onEdit}><Icon name="pencil" size={18} /> {t('Edit')}</button>
       <button class="btn btn-quiet" onClick={plan} disabled={saving}><Icon name="copy-plus" size={18} /> {saving ? t('Saving…') : t('Save as plan')}</button>
     </>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { iconLabel, loadAll, loadCurated, svgInner, viewBoxOf, type IconCategory } from '../lib/icons';
 import { rememberIcon } from '../lib/store';
-import { Icon } from './icons';
+import { SearchField } from './SearchField';
 import { Sheet } from './Sheet';
 import { t } from '../lib/i18n';
 
@@ -106,16 +106,7 @@ export function IconSheet({ open, onClose, value, onChange }: {
       tall
       footer={value ? <button class="btn btn-quiet" onClick={() => { onChange(null); onClose(); }}>{t('Remove icon')}</button> : undefined}
     >
-      <label class="search">
-        <Icon name="search" size={18} />
-        <input
-          type="search"
-          placeholder={all ? t('Search all icons') : t('Search icons — try “tired” or “rain”')}
-          value={q}
-          onInput={(e) => setQ(e.currentTarget.value)}
-          aria-label={t('Search icons')}
-        />
-      </label>
+      <SearchField value={q} onInput={setQ} label={t('Search icons')} placeholder={all ? t('Search all icons') : t('Search icons — try “tired” or “rain”')} />
       {!results && cats && (
         <div class="chips scroll-x fade-arrive" role="tablist">
           {tabs.map((c, i) => (

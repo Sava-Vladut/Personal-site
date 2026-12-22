@@ -41,10 +41,15 @@ const loadGlops = () => import('../data/glopsFinal.json').then((m) => (final = m
 /** The final stats, loaded while `on`. */
 export function useGlops(on = true) {
   const [data, setData] = useState(final);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => {
+    setError(null);
+    loadGlops().then(setData, () => setError(t('Couldn’t reach the server. Check your connection.')));
+  };
   useEffect(() => {
-    if (on && !final) void loadGlops().then(setData);
+    if (on && !final) load();
   }, [on]);
-  return { data, error: null as string | null, loading: on && !data };
+  return { data, error, loading: on && !data && !error, retry: load };
 }
 
 /** Minutes with the game open by weekday (Monday first) and 3-hour block of the viewer's own day. */

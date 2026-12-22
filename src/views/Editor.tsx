@@ -12,13 +12,14 @@ import { findRef, refOf, useRefs, type Ref } from '../lib/refs';
 import { connectSpotify } from '../lib/spotify';
 import {
   blankEntry, blankPerson, deleteEntry, getBooks, getEntries, getPeople, getSongs, isEmpty, observable, onEntries, saveEntry, savePerson, toast, useBooks, usePeople, useSongs,
-  type Book, type Entry, type Person,
+  type Book, type Entry, type Music, type Person,
 } from '../lib/store';
 import { mentionOfPerson, mentionOfSong, suggest, type Suggestion } from '../lib/mentions';
 import { coreOf } from '../data/emotions';
 import { contextNow, fillWeather, needsWeather } from '../lib/weather';
 import { BookSheet } from '../components/books';
 import { RefSheet } from '../components/RefSheet';
+import { duplicateEntry } from '../components/EntryMenu';
 import { FormatBar } from '../components/FormatBar';
 import { ShareSheet } from '../components/ShareSheet';
 import { takeDown } from '../lib/share';
@@ -123,6 +124,29 @@ function LiveStatus({ status, wide, ...props }: { status: Status; wide: boolean 
   const text = status.text.use();
   const save = status.save.use();
   return wide ? <NoteStatus {...props} text={text} save={save} /> : null;
+}
+
+/**
+ * A phone has no status bar to say so: while the last save failed, a button by Back says "Not saved" and tries again.
+ * It stays through more writing and through the tries made by itself, until a save works.
+ */
+function NotSaved({ status, onRetry }: { status: Status; onRetry: () => void }) {
+  const save = status.save.use();
+  const [failed, setFailed] = useState(false);
+  const [trying, setTrying] = useState(false);
+  useEffect(() => {
+    if (save === 'saving') return;
+    setFailed(save === 'error');
+    setTrying(false);
+  }, [save]);
+  if (!failed) return null;
+  return (
+    // (the press doesn't take the focus, so the keyboard stays up)
+    <button class="glass glass-btn note-unsaved fade-arrive-soft" disabled={trying} onPointerDown={(e) => e.preventDefault()} onClick={() => { setTrying(true); onRetry(); }}>
+      <Icon name="refresh" size={18} />
+      <span><b>{t('Not saved')}</b><small>{trying ? t('Saving…') : t('Try again')}</small></span>
+    </button>
+  );
 }
 
 /** Keeps the title box as tall as its text, again when the window is resized. */
@@ -704,6 +728,52 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
     if (next !== b) setBodyText(serializeBody(next));
   };
 
+  /** Left with words that never got saved: they're still here, so an Undo goes into them rather than into the older stored note. */
+  const unsavedAfter = (back: (e: Entry) => Partial<Entry>) => {
+    if (alive.current || !dirty.current || !latest.current || removing.current) return false;
+    latest.current = { ...latest.current, ...back(latest.current) };
+    return true;
+  };
+  /**
+   * A change made at a tap, with Undo in the toast: into the draft while the note's open, into the stored note after.
+   * `back` is what puts it back in the note as it is by then.
+   */
+  const undoable = (said: string, patch: Partial<Entry>, back: (e: Entry) => Partial<Entry>) => {
+    update(patch);
+    toast(said, {
+      label: t('Undo'),
+      run: () => {
+        if (alive.current && latest.current) return update(back(latest.current));
+        if (unsavedAfter(back)) return flush();
+        const e = getEntries().find((x) => x.id === draft.id);
+        return e && saveEntry({ ...e, ...back(e) });
+      },
+    });
+  };
+  /** A copy of the note as it is now: what's written is saved first, and a save that fails (it says so) makes no copy. */
+  const duplicate = async () => {
+    await flush();
+    const d = latest.current;
+    if (d && saved.current && !dirty.current && !removing.current) await duplicateEntry(d);
+  };
+
+  const togglePinned = () => {
+    const pinned = !(latest.current ?? draft).pinned;
+    haptic();
+    undoable(pinned ? t('Pinned to the top') : t('Unpinned'), { pinned }, () => ({ pinned: !pinned }));
+  };
+  const toggleHighlighted = () => {
+    const highlighted = !(latest.current ?? draft).highlighted;
+    haptic();
+    undoable(highlighted ? t('Highlighted') : t('Highlight removed'), { highlighted }, () => ({ highlighted: !highlighted }));
+  };
+  const removeMusic = (m: Music) => {
+    const list = (latest.current ?? draft).music;
+    const same = (x: Music) => x.kind === m.kind && x.id === m.id;
+    const i = list.findIndex(same);
+    undoable(t('Removed {name}', { name: m.title }), { music: list.filter((x) => !same(x)) }, (e) => (e.music.some(same) ? {} : { music: [...e.music.slice(0, i), m, ...e.music.slice(i)] }));
+  };
+
   /** Removes a picture — on its own or from its row — or a whole row, with Undo. */
   const removePicture = (target: Media | Item) => {
     const d = latest.current;
@@ -742,6 +812,7 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
           setBodyText(patch.text!);
           return;
         }
+        if (unsavedAfter((e) => restore(e, e.text))) return void flush();
         const e = getEntries().find((x) => x.id === d.id);
         if (e) saveEntry({ ...e, ...restore(e, e.text) }).catch(() => toast(t('Couldn’t save this note. Try again.')));
       },
@@ -1318,6 +1389,8 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
 
   const close = () => setOpen(null);
   const isCheckin = draft.kind === 'checkin';
+  // a photo on its way in: leaving now would lose it
+  const busy = adding > 0 || coverAdding;
   const selected = !reading && sel ? slots.find((s) => mediaKey(s.media) === sel)?.media : undefined;
   const selKey = selected ? mediaKey(selected) : '';
   // read from the text once per change of the note, not on every render (a drag renders many times)
@@ -1357,10 +1430,11 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
       onPaste={(e) => { if (!pastesPictures(e.clipboardData)) return; e.preventDefault(); addFiles([...e.clipboardData!.files].filter(isImageFile)); }}
     >
       <div class="editor-bar">
-        <button class="glass glass-btn round" onClick={done} disabled={adding > 0 || coverAdding} aria-label={t('Back')}><Icon name="arrow-left" /></button>
+        <button class="glass glass-btn round" onClick={done} disabled={busy} aria-label={t('Back')} title={busy ? t('Adding…') : undefined}><Icon name="arrow-left" /></button>
+        {!wide && <NotSaved status={status} onRetry={() => { setSaveState('saving'); saveNow(); }} />}
         <span class="grow" />
         <button class="glass glass-btn round" onClick={() => setOpen('more')} aria-label={t('More')} title={t('More')}><Icon name="dots" /></button>
-        <button class="glass glass-btn tinted" onClick={done} disabled={adding > 0 || coverAdding}>{t('Done')}</button>
+        <button class="glass glass-btn tinted" onClick={done} disabled={busy}>{busy ? t('Adding…') : t('Done')}</button>
       </div>
 
       <article class="note-sheet" onPointerDown={() => void (selectedOnPress.current = !getSelection()?.isCollapsed)} onClick={clickPaper}>
@@ -1521,7 +1595,7 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
           title: draft.title,
           back: done,
           done,
-          busy: adding > 0 || coverAdding,
+          busy,
           more: () => setOpen('more'),
           share: isCheckin || (!draft.share && isEmpty(draft)) ? undefined : () => setOpen('share'),
           shared: !!draft.share,
@@ -1569,33 +1643,53 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
         }}
       />
       <Sheet open={open === 'more'} onClose={close} title={t('More')}>
-        <div class="card list menu-list">
-          <button class="list-row action" onClick={() => { close(); toggleReading(); }}>
-            <span class="row gap-s"><Icon name={reading ? 'pencil' : 'book'} size={18} /> {reading ? t('Edit') : t('Reading view')}</span>
-          </button>
-          {!isCheckin && (draft.share || !isEmpty(draft)) && (
-            <button class="list-row action" onClick={() => setOpen('share')}>
-              <span class="row gap-s"><Icon name="world" size={18} /> {draft.share ? t('Public link') : t('Make public')}</span>
+        <div class="stack-l">
+          <div class="card list menu-list">
+            <button class="list-row action" onClick={() => { close(); toggleReading(); }}>
+              <span class="row gap-s"><Icon name={reading ? 'pencil' : 'book'} size={18} /> {reading ? t('Edit') : t('Reading view')}</span>
             </button>
-          )}
-          <button class="list-row action" onClick={() => setOpen('icon')}>
-            <span class="row gap-s"><Icon name="mood-plus" size={18} /> {draft.icon ? t('Change icon') : t('Add icon')}</span>
-          </button>
-          <button class="list-row action" onClick={() => { close(); openFind('find'); }}>
-            <span class="row gap-s"><Icon name="search" size={18} /> {t('Find in the note')}</span>
-          </button>
-          <button class="list-row action" onClick={() => { close(); if (wide) setDocView({ nav: true }); else setNavSheet(true); }}>
-            <span class="row gap-s"><Icon name="layout-sidebar" size={18} /> {t('Navigation pane')}</span>
-          </button>
-          <button class="list-row action" onClick={() => { close(); printNote(); }}>
-            <span class="row gap-s"><Icon name="printer" size={18} /> {t('Print / Save as PDF')}</span>
-          </button>
-          <button class="list-row action" onClick={wordNote} disabled={wordBusy}>
-            <span class="row gap-s"><Icon name="file-type-docx" size={18} /> {t('Download as Word (.docx)')}</span>
-          </button>
-          <button class="list-row action danger" aria-label={isCheckin ? t('Delete check-in') : t('Delete note')} onClick={() => { close(); return remove(); }}>
-            <span class="row gap-s"><Icon name="trash" size={18} /> {isCheckin ? t('Delete check-in') : t('Delete note')}</span>
-          </button>
+            {/* a recap already stands above everything, and there's one a year */}
+            {!isCheckin && !draft.recap && !isEmpty(draft) && (
+              <>
+                <button class="list-row action" onClick={() => { close(); togglePinned(); }}>
+                  <span class="row gap-s"><Icon name={draft.pinned ? 'pinned-off' : 'pin'} size={18} /> {draft.pinned ? t('Unpin') : t('Pin to the top')}</span>
+                </button>
+                <button class="list-row action" onClick={() => { close(); toggleHighlighted(); }}>
+                  <span class="row gap-s"><Icon name="highlight" size={18} /> {draft.highlighted ? t('Remove highlight') : t('Highlight note')}</span>
+                </button>
+                <button class="list-row action" onClick={() => { close(); void duplicate(); }}>
+                  <span class="row gap-s"><Icon name="copy-plus" size={18} /> {t('Duplicate')}</span>
+                </button>
+              </>
+            )}
+            <button class="list-row action" onClick={() => setOpen('icon')}>
+              <span class="row gap-s"><Icon name="mood-plus" size={18} /> {draft.icon ? t('Change icon') : t('Add icon')}</span>
+            </button>
+            {!isCheckin && (draft.share || !isEmpty(draft)) && (
+              <button class="list-row action" onClick={() => setOpen('share')}>
+                <span class="row gap-s"><Icon name="world" size={18} /> {draft.share ? t('Public link') : t('Make public')}</span>
+              </button>
+            )}
+          </div>
+          <div class="card list menu-list">
+            <button class="list-row action" onClick={() => { close(); openFind('find'); }}>
+              <span class="row gap-s"><Icon name="search" size={18} /> {t('Find in the note')}</span>
+            </button>
+            <button class="list-row action" onClick={() => { close(); if (wide) setDocView({ nav: true }); else setNavSheet(true); }}>
+              <span class="row gap-s"><Icon name="layout-sidebar" size={18} /> {t('Navigation pane')}</span>
+            </button>
+            <button class="list-row action" onClick={() => { close(); printNote(); }}>
+              <span class="row gap-s"><Icon name="printer" size={18} /> {t('Print / Save as PDF')}</span>
+            </button>
+            <button class="list-row action" onClick={wordNote} disabled={wordBusy}>
+              <span class="row gap-s"><Icon name="file-type-docx" size={18} /> {t('Download as Word (.docx)')}</span>
+            </button>
+          </div>
+          <div class="card list menu-list">
+            <button class="list-row action danger" aria-label={isCheckin ? t('Delete check-in') : t('Delete note')} onClick={() => { close(); return remove(); }}>
+              <span class="row gap-s"><Icon name="trash" size={18} /> {isCheckin ? t('Delete check-in') : t('Delete note')}</span>
+            </button>
+          </div>
         </div>
       </Sheet>
       <Sheet
@@ -1618,12 +1712,12 @@ export function Editor({ id, query }: { id: string; query?: URLSearchParams }) {
       <Sheet open={open === 'music'} onClose={close} title={t('Music in this note')}>
         <div class="tracks note-music">
           {draft.music.map((m) => (
-            <MusicDeck key={m.kind + m.id} m={m} onRemove={() => update({ music: (latest.current ?? draft).music.filter((x) => !(x.kind === m.kind && x.id === m.id)) })} />
+            <MusicDeck key={m.kind + m.id} m={m} onRemove={() => removeMusic(m)} />
           ))}
         </div>
       </Sheet>
       <IconSheet open={open === 'icon'} onClose={close} value={draft.icon} onChange={(icon) => update({ icon })} />
-      <NoteDetails open={details} onClose={() => setDetails(false)} draft={draft} update={update} uploadCover={uploadCover} uploadingCover={coverAdding} />
+      <NoteDetails open={details} onClose={() => setDetails(false)} draft={draft} update={update} undoable={undoable} uploadCover={uploadCover} uploadingCover={coverAdding} />
       <ImageSearchSheet
         open={open === 'images'}
         onClose={close}

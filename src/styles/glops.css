@@ -25,26 +25,11 @@
 .gl-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: var(--text-m); color: var(--ink-3); }
 .gl-facts b { font-weight: var(--w-bold); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
-/* lists: the servers and the visit lengths */
+/* lists: who's on now and the visit lengths */
 .gl-list { padding: 16px 16px 10px; }
-.gl-list .chart-title::before {
-  content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
-}
 .gl-list ul { list-style: none; margin: 10px 0 0; padding: 0; }
 .gl-list li { animation: rise-in var(--dur-3) var(--ease-emph) calc(0.08s + var(--k, 0) * 25ms) backwards; }
 
-.gl-server { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; }
-.gl-server + .gl-server { border-top: 1px solid var(--line); }
-.gl-sv-name { min-width: 0; }
-.gl-sv-name b { display: block; font-weight: var(--w-bold); }
-.gl-sv-name small { display: block; font-size: var(--text-s); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gl-sv-now { display: grid; justify-items: end; gap: 6px; min-width: 64px; font-variant-numeric: tabular-nums; }
-.gl-sv-now b { font-size: var(--text-l); font-weight: var(--w-bold); line-height: 1; }
-.gl-sv-now b small { font-size: var(--text-m); font-weight: var(--w-regular); color: var(--ink-3); }
-.gl-sv-now .badge { margin-left: 0; background: var(--surface-2); color: var(--ink-3); }
-.gl-meter { width: 64px; height: 4px; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; }
-.gl-meter i { display: block; height: 100%; width: var(--w); border-radius: inherit; background: var(--accent); transform-origin: left; animation: grow-x var(--dur-5) var(--ease-emph) calc(0.1s + var(--k, 0) * 25ms) backwards; }
 
 .gl-range { margin: 12px 0 0; }
 
@@ -73,4 +58,5 @@
 
 /* the notice that the game is offline */
 .gl-offline { padding: 16px; }
+.gl-offline .chart-title { font: var(--w-medium) var(--text-l)/1.25 var(--serif); letter-spacing: -0.005em; }
 .gl-offline p { margin: 6px 0 0; color: var(--ink-2); font-size: var(--text-m); line-height: 1.45; }

@@ -953,6 +953,10 @@ let toastId = 0;
 export function toast(text: string, action?: Toast['action']) {
   const t = { id: ++toastId, text, action };
   toasts$.set([...toasts$.get().slice(-2), t]);
-  setTimeout(() => toasts$.set(toasts$.get().filter((x) => x.id !== t.id)), action ? 5000 : 2600);
+  const due = () => (held ? setTimeout(due, 1000) : dismissToast(t.id));
+  setTimeout(due, action ? 5000 : 2600);
 }
+/** While a toast is pointed at, touched or focused none of them leave, so an Undo doesn't go as you reach for it. */
+let held = false;
+export const holdToasts = (on: boolean) => void (held = on);
 export const dismissToast = (id: number) => toasts$.set(toasts$.get().filter((x) => x.id !== id));

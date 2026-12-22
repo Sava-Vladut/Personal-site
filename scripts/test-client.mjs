@@ -1494,12 +1494,12 @@ test('the wheel keeps your order, hidden places and groups, and new places still
     hidden: ['repos', 'gone'],
     groups: { gwork: { name: 'Work', icon: 'folder', hue: 'fear' }, 'bad id': { name: 'x' } },
   });
-  assert.deepEqual(plain(saved.kids.insights), ['stats', 'twitch', 'training', 'glops', 'cardwars'], 'your own grouping stays as you left it, new places join their group and gone ones drop out');
+  assert.deepEqual(plain(saved.kids.insights), ['stats', 'twitch', 'training', 'games'], 'your own grouping stays as you left it, new places join their group and gone ones drop out');
   assert.deepEqual(plain(saved.kids.learn), ['traps', 'laws', 'friends', 'seduction'], 'new places land in their usual group, which turns up too');
   assert.deepEqual(plain(saved.hidden), ['repos']);
   assert.deepEqual(plain(Object.keys(saved.groups)), ['gwork']);
-  assert.deepEqual(ids(mod.treeOf(saved)), ['journal', ['gwork', ['media']], 'people', ['fitness', ['workout', 'pushups', 'advent']], ['insights', ['stats', 'twitch', 'training', 'glops', 'cardwars']], ['learn', ['traps', 'laws', 'friends', 'seduction']], ['stream', ['streamer', 'chatlogs']], ['extras', ['status', 'countdown']], 'settings']);
-  const loose = mod.normalize({ ...mod.defaultLayout(), top: ['stats', ...mod.defaultLayout().top], kids: { insights: ['glops'] } });
+  assert.deepEqual(ids(mod.treeOf(saved)), ['journal', ['gwork', ['media']], 'people', ['fitness', ['workout', 'pushups', 'advent']], ['insights', ['stats', 'twitch', 'training', 'games']], ['learn', ['traps', 'laws', 'friends', 'seduction']], ['stream', ['streamer', 'chatlogs', 'watch']], ['extras', ['status', 'countdown', 'tiktok']], 'settings']);
+  const loose = mod.normalize({ ...mod.defaultLayout(), top: ['stats', ...mod.defaultLayout().top], kids: { insights: ['games'] } });
   assert.equal(mod.treeOf(loose)[0].hue, 'hope-interest', 'a place taken out of its group keeps the group’s colour');
 
   // on a computer the push-up counter is off the wheel; with it and the advent calendar hidden, Workout, with only Workouts left in it, is just Workouts
@@ -1518,14 +1518,14 @@ test('the wheel keeps your order, hidden places and groups, and new places still
   assert.equal(all.length, wheel.WHEEL.reduce((n, x) => n + (x.kids?.length ?? 1), 0));
 
   // a group with everything in it hidden leaves the wheel; saving the default forgets the save
-  const empty = mod.normalize({ ...mod.defaultLayout(), hidden: ['stats', 'twitch', 'traps', 'glops', 'cardwars', 'training'] });
+  const empty = mod.normalize({ ...mod.defaultLayout(), hidden: ['stats', 'twitch', 'traps', 'games', 'training'] });
   assert.ok(!mod.treeOf(empty).some((n) => n.id === 'insights'));
   mod.saveLayout(saved);
   assert.ok(store.has('mm-wheel-layout'));
   mod.saveLayout(mod.defaultLayout());
   assert.ok(!store.has('mm-wheel-layout'));
 
-  // a save from when Global Ops' player stats sat in Extras: they move to Insights; what you moved yourself stays
+  // a save from when Global Ops had a page in Extras: it's gone (Game statistics holds it); what you moved yourself stays
   const old = (kids) => new Map([['mm-wheel-layout', JSON.stringify({ ...mod.defaultLayout(), kids: { ...mod.defaultLayout().kids, ...kids }, v: 2 })]]);
   const reload = async (saved) => {
     const ls = { getItem: (k) => saved.get(k) ?? null, setItem() {}, removeItem() {} };
@@ -1533,10 +1533,10 @@ test('the wheel keeps your order, hidden places and groups, and new places still
     return again.useWheelLayout();
   };
   const moved = await reload(old({ insights: ['stats', 'map'], extras: ['repos', 'twitch', 'streamer', 'status', 'countdown', 'glops'] }));
-  assert.deepEqual(plain(moved.kids.insights), ['stats', 'training', 'glops', 'cardwars']);
+  assert.deepEqual(plain(moved.kids.insights), ['stats', 'training', 'games']);
   assert.ok(!moved.kids.extras.includes('glops'));
-  const mine = await reload(old({ insights: ['stats', 'map'], learn: ['traps', 'laws', 'friends', 'glops'] }));
-  assert.ok(mine.kids.learn.includes('glops') && !mine.kids.insights.includes('glops'), 'Global Ops stays where you put it');
+  const mine = await reload(old({ insights: ['stats', 'map'], learn: ['traps', 'laws', 'friends', 'twitch'] }));
+  assert.ok(mine.kids.learn.includes('twitch') && !mine.kids.stream.includes('twitch'), 'Channel points stays where you put it');
 
   // a save from before Workout became a group (1.189): the group takes Workout's spot on your ring, with the push-up counter in it
   const before = (layout) => new Map([['mm-wheel-layout', JSON.stringify({ hidden: [], groups: {}, ...layout, v: 5 })]]);

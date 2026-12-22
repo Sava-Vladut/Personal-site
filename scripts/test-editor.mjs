@@ -196,7 +196,7 @@ for (const cover of [false, true]) {
     let tree = h.render();
     importPhoto(tree, cover);
     tree = h.render();
-    assert.equal(button(tree, 'Done').props.disabled, true);
+    assert.equal(button(tree, 'Adding…').props.disabled, true);
     await button(tree, 'Delete note').props.onClick();
     // Completion can happen before navigation has unmounted the editor, too.
     h.resolveImport({ photos: [photo], failed: 0 });
@@ -442,11 +442,11 @@ test('Spotify: changing the query invalidates a request during the debounce', as
   const h = harness(spotifyCode, { modules: { '/spotify': { searchSpotify: () => { calls++; return old.promise; } } } });
   const props = { row: (m) => ({ type: 'music-row', props: { children: m.title } }) };
   let tree = h.render('SearchTab', props);
-  find(tree, (n) => n.type === 'input').props.onInput({ currentTarget: { value: 'old' } });
+  find(tree, (n) => n.props?.label && n.props.onInput).props.onInput('old');
   tree = h.render('SearchTab', props);
   h.timers();
   assert.equal(calls, 1);
-  find(tree, (n) => n.type === 'input').props.onInput({ currentTarget: { value: 'new' } });
+  find(tree, (n) => n.props?.label && n.props.onInput).props.onInput('new');
   h.render('SearchTab', props);
   old.resolve({ items: [{ title: 'Stale music' }], next: 20 });
   await settle();

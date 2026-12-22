@@ -113,11 +113,10 @@
 .status-view > :nth-child(4) { animation-delay: 170ms; }
 .status-view > :nth-child(5) { animation-delay: 220ms; }
 .status-view.is-empty { justify-content: center; }
-.status-loading {
-  align-self: center; width: 28px; height: 28px; border-radius: 50%;
-  border: 2.5px solid var(--line-2); border-top-color: var(--ink-3); animation: status-spin 0.8s linear infinite;
-}
-@keyframes status-spin { to { transform: rotate(360deg); } }
+/* while it loads: the orb, the feeling's name and its meter, where they will be */
+.status-ghosts > :nth-child(1) { width: 132px; height: 132px; margin-bottom: 22px; border-radius: 50%; }
+.status-ghosts > :nth-child(2) { width: 200px; height: 46px; margin-top: 24px; border-radius: var(--r-s); }
+.status-ghosts > :nth-child(3) { width: 150px; height: 8px; margin-top: 24px; }
 
 .status-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
 .status-who { min-width: 0; font-weight: var(--w-bold); font-size: var(--text-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -211,3 +210,9 @@
 .status-foot { margin-top: auto; padding-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: var(--text-s); color: var(--ink-3); text-align: center; }
 .status-brand { opacity: 0.8; }
 @media (prefers-reduced-motion: reduce) { .status-orb, .status-ago.is-fresh i, .status-view > * { animation: none; } }
+
+/* ---------- Check in: the feelings named lately, above the picker (views/Tracker.tsx) ---------- */
+
+.track-recent { margin-bottom: 14px; }
+.track-recent .eyebrow { margin-left: 2px; }
+.track-recent .chips { margin-block: 0; }

@@ -20,9 +20,10 @@ export function watchView(el: Element, cb: (on: boolean) => void) {
 /**
  * Draws a long list a page at a time: how many of `total` to draw, and a ref for a marker after the last one that draws
  * the next page as it nears the screen. Starts over at one page whenever `key` changes (a new search, filter or order).
+ * `start`: how many were drawn when the page was left, so going back finds as much of it (lib/router.ts, keepOnLeave).
  */
-export function usePaged(total: number, page: number, key: string) {
-  const [at, setAt] = useState({ key, n: page });
+export function usePaged(total: number, page: number, key: string, start = 0) {
+  const [at, setAt] = useState({ key, n: Math.max(page, start) });
   const n = at.key === key ? at.n : page;
   const more = total > n;
   // a callback ref, so a marker that turns up later (in a sheet that has just opened) is still watched

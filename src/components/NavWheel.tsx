@@ -3,6 +3,7 @@ import { createPortal, memo } from 'preact/compat';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { WheelNode } from '../data/wheel';
 import { navigateAfterSheet, pushBack, routeName, transitionsOn } from '../lib/router';
+import { openFinder } from '../lib/shortcuts';
 import { haptic } from '../lib/haptics';
 import { LOCALE, t } from '../lib/i18n';
 import { compact, usePoints } from '../lib/twitch';
@@ -231,6 +232,12 @@ export function NavWheel({ world, tree: own, look }: { world?: string | null; tr
   const edit = () => {
     if (history.state?.mmSheet) addEventListener('popstate', () => setEditing(true), { once: true });
     else setEditing(true);
+    close();
+  };
+  // the finder too: its sheet opens once the wheel's history entry has gone
+  const find = () => {
+    if (history.state?.mmSheet) addEventListener('popstate', () => openFinder(), { once: true });
+    else openFinder();
     close();
   };
   const live = useRef({ back });
@@ -494,6 +501,7 @@ export function NavWheel({ world, tree: own, look }: { world?: string | null; tr
           <h2 class="nw-title">{focusSeg ? focusSeg.n.name : (look?.title ?? t('Where to?'))}</h2>
         </div>
         <div class="nw-tools">
+          {!look && <button class="icon-btn nw-close" onClick={find} aria-label={t('Find anything')} title={t('Find anything')}><Icon name="search" /></button>}
           {!look && <button class="icon-btn nw-close" onClick={edit} aria-label={t('Edit the wheel')} title={t('Edit the wheel')}><Icon name="pencil" /></button>}
           <button class="icon-btn nw-close" onClick={close} aria-label={t('Close')}><Icon name="x" /></button>
         </div>

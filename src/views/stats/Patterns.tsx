@@ -3,6 +3,7 @@ import { shortName } from '../../data/emotions';
 import { fmtMood, type Stats as S } from '../../lib/stats';
 import { ChartCard, IntensityChart, LegendItem, MoodBars, MoodCalendar, PLEASANT, RevealStack, UNPLEASANT, WorldLegend } from '../../components/charts';
 import { INTENSITY } from '../../components/emotion';
+import { DayLink, openDay } from './day';
 import { RhythmSky } from './RhythmSky';
 import { leadWorld } from './parts';
 import { t } from '../../lib/i18n';
@@ -25,7 +26,7 @@ export function Patterns({ s, weekStart }: { s: S; weekStart: 0 | 1 }) {
         legend={<WorldLegend />}
         table={{ head: [t('Day'), t('Most felt'), t('Entries'), t('Mood')], rows: [...s.calendar].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([k, d]) => [shortDate(k), d.core ? shortName(d.core) : '—', d.n, fmtMood(d.mood)]) }}
       >
-        <MoodCalendar calendar={s.calendar} start={s.start} end={s.end} weekStart={weekStart} />
+        <MoodCalendar calendar={s.calendar} start={s.start} end={s.end} weekStart={weekStart} onDay={openDay} link={(k) => <DayLink day={k} />} />
       </ChartCard>
 
       <ChartCard

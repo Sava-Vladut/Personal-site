@@ -7,6 +7,8 @@ import { RevealStack } from '../components/charts';
 import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
 import { Sky } from '../components/Sky';
+import { StatGhosts } from '../components/StatGhosts';
+import { ChannelNames, CHANNEL_NAMES } from '../components/ChannelNames';
 import { t } from '../lib/i18n';
 import { RANGES, TABS, day, num, tracked, type Ctx, type Tab } from './streamer/shared';
 import { StreamPage } from './streamer/StreamPage';
@@ -97,6 +99,8 @@ export function Streamer({ query }: { query: URLSearchParams }) {
         <PageHead
           title={t('Streamer stats')}
           back={() => goBack()}
+          wheel
+          world="fear"
           subtitle={shown ? <Status d={shown} /> : t('A channel’s whole career, and what it plays, when and for how long')}
         />
         <form class="sr-find" onSubmit={find} role="search">
@@ -108,12 +112,14 @@ export function Streamer({ query }: { query: URLSearchParams }) {
               onInput={(e) => setTyped(e.currentTarget.value)}
               placeholder={t('Any Twitch channel')}
               aria-label={t('Any Twitch channel')}
+              list={CHANNEL_NAMES}
               autocomplete="off"
               autocapitalize="off"
               spellcheck={false}
               enterKeyHint="search"
             />
           </label>
+          <ChannelNames />
           <button class="btn btn-primary" disabled={!typed.trim()}>{t('Look up')}</button>
         </form>
         {chips.length > 0 && (
@@ -142,7 +148,11 @@ export function Streamer({ query }: { query: URLSearchParams }) {
       ) : !login && !choices.loading ? (
         <p class="empty-note center">{t('Type a channel to see what it streams.')}</p>
       ) : (
-        <p class="empty-note center loading-note">{login ? t('Reading {name}’s streams…', { name: login }) : t('Loading…')}</p>
+        <>
+          {/* a channel nobody has asked for lately can take the server a while */}
+          {login && <p class="empty-note center loading-note">{t('Reading {name}’s streams…', { name: login })}</p>}
+          <StatGhosts top={148} tiles={4} />
+        </>
       )}
     </div>
   );

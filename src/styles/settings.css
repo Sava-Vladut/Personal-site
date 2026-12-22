@@ -8,3 +8,24 @@
 .list > .unfold + .list-row { border-top: 1px solid var(--line); }
 /* the list's first row never has a divider above it */
 .list > .unfold:first-child .unfold-in > .list-row { border-top-width: 0; }
+
+/* ---------- its sections: the chips that jump to them, two columns on a wide screen ---------- */
+
+.set-jump { margin-bottom: 0; }
+.set-col > .section { outline: none; scroll-margin-top: calc(var(--safe-t) + 16px); }
+.set-col > .section > .card { outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--dur-3) var(--ease); }
+.set-col > .section.is-lit > .card { outline-color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .set-col > .section > .card { transition: none; } }
+@media (min-width: 1024px) {
+  .set-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; margin-top: 22px; }
+  .set-col > .section { margin: 0 0 26px; }
+}
+
+/* ---------- public notes: on their way, or not loaded ---------- */
+
+.public-ghosts { flex: 1; display: grid; gap: 10px; }
+.public-ghosts .ghost { height: 14px; width: 40%; }
+.public-ghosts .ghost:first-child { width: 65%; }
+.public-trouble { display: grid; gap: 6px; justify-items: start; }
+.public-trouble > :is(h3, p) { margin: 0; }
+.public-trouble > .btn { margin-top: 4px; }

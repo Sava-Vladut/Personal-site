@@ -1,0 +1,33 @@
+/* Find anything (components/Finder.tsx): one field, then what it found by kind. */
+.fd-top { position: sticky; top: 0; z-index: 2; }
+.fd-top .search { max-width: none; background: var(--surface-2); }
+.fd-groups { display: grid; gap: 18px; margin-top: 14px; }
+.fd-head { margin: 0 0 4px; padding: 0 8px; font: var(--w-medium) var(--text-base)/1.25 var(--serif); color: var(--ink-2); }
+.fd-rows { display: grid; gap: 2px; }
+.fd-row {
+  display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 52px; padding: 6px 8px; border-radius: var(--r-m);
+  color: var(--ink); text-decoration: none; transition: background-color var(--dur-1), scale var(--dur-3) var(--spring);
+}
+.fd-row:active { scale: 0.98; }
+.fd-row.is-active { background: var(--surface-2); }
+@media (hover: hover) { .fd-row:hover { background: var(--surface-2); } }
+.fd-pic {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-s); object-fit: cover;
+  background: color-mix(in oklab, var(--c, var(--ink-3)) 16%, var(--surface)); color: color-mix(in oklab, var(--c, var(--ink-3)) 55%, var(--ink));
+}
+.fd-cover { flex: none; display: grid; place-items: center; width: 36px; }
+.fd-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.fd-title { font-size: var(--text-base); font-weight: var(--w-medium); }
+.fd-sub { font-size: var(--text-m); color: var(--ink-3); }
+.fd-title, .fd-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-keys { display: grid; gap: 2px; margin: 0; }
+.fd-keys > div { display: flex; align-items: center; justify-content: space-between; min-height: var(--h-m); }
+.fd-keys dd { display: flex; gap: 4px; margin: 0; }
+.fd-keys kbd {
+  display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: var(--r-xs);
+  background: var(--surface-2); color: var(--ink-2); font: var(--w-medium) var(--text-s)/1 var(--sans);
+}
+/* the starting list on a wider sheet: two short columns rather than one long one */
+@media (min-width: 560px) { .fd-places { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Settings › Blur notes & people: the entries only (the avatars are blurred in app.css), clear once pointed at or picked with the keys */
+:root[data-blur] .fd-row.is-private:not(:hover, .is-active) :is(.fd-title, .fd-sub) { filter: blur(6px); }

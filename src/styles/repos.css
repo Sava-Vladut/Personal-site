@@ -10,11 +10,12 @@
 
 .repo-connect { display: grid; gap: 10px; justify-items: start; padding: 16px; margin-top: 14px; animation: rise-in var(--dur-3) var(--ease-emph) backwards; }
 .repo-connect p { margin: 0; }
-.repo-count { margin: 14px 0 0; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ---- the list ---- */
 
 .repo-tree { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.mx-chips + .repo-tree { margin-top: 0; }
+.repo-connect + .mx-head { margin-top: 18px; }
 .repo-item {
   position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; gap: 2px;
   animation: rise-in var(--dur-3) var(--ease-emph) calc(var(--i) * 25ms) backwards;
@@ -52,6 +53,10 @@
 .repo-meta .emo { margin: 0; }
 .repo-lang { display: inline-flex; align-items: center; gap: 5px; }
 .repo-lang i { width: 9px; height: 9px; border-radius: 50%; }
+
+.repo-item.is-ghost .repo-card { gap: 10px; min-height: 76px; align-content: center; animation: fade-in var(--dur-3) var(--ease) 300ms backwards; }
+.repo-item.is-ghost .ghost { width: 45%; height: 14px; }
+.repo-item.is-ghost .ghost + .ghost { width: 75%; height: 12px; }
 
 /* ---- a repo's page ---- */
 
@@ -148,7 +153,7 @@
 .rd th { background: var(--surface-2); font-weight: var(--w-bold); }
 
 @media (prefers-reduced-motion: reduce) {
-  .repo-item, .repo-branch, .repo-connect, .gl-commit, .gl-commit::before { animation: none; }
+  .repo-item, .repo-branch, .repo-item.is-ghost .repo-card, .repo-connect, .gl-commit, .gl-commit::before { animation: none; }
   .repo-card, .rd-scroll { transition: none; }
   .gl-body { animation: none; }
 }

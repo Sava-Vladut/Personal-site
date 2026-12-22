@@ -9,7 +9,9 @@ import { Busy, evenTop, minuteBuckets, OnlineCard, Spread } from '../components/
 import { PageHead } from '../components/PageHead';
 import { Icon, type UiName } from '../components/icons';
 import { Sky } from '../components/Sky';
+import { StatGhosts } from '../components/StatGhosts';
 import { LOCALE, t } from '../lib/i18n';
+import { Tile } from './stats/parts';
 import '../styles/stats.css';
 import '../styles/glops.css';
 import '../styles/cardwars.css';
@@ -62,7 +64,7 @@ function useAccent() {
 
 export function CardWars({ query, switcher }: { query: URLSearchParams; switcher?: ComponentChildren }) {
   useAccent();
-  const { data, error, loading } = useCardWars();
+  const { data, error } = useCardWars();
   const tab = TABS.find(([id]) => id === query.get('tab'))?.[0] ?? 'players';
 
   return (
@@ -72,6 +74,8 @@ export function CardWars({ query, switcher }: { query: URLSearchParams; switcher
         <PageHead
           title={switcher ? t('Game statistics') : t('Card Wars')}
           back={() => goBack()}
+          wheel
+          world="joy"
           actions={
             <a class="icon-btn" href={GAME} target="_blank" rel="noopener" aria-label={t('Play Card Wars')} title={t('Play Card Wars')}>
               <Icon name="player-play" />
@@ -109,12 +113,12 @@ export function CardWars({ query, switcher }: { query: URLSearchParams; switcher
         {!data ? (
           error ? (
             <div class="empty fade-arrive-soft">
-              <h2 class="title-s">{t('No player stats')}</h2>
+              <h2 class="title-s">{t('Couldn’t load the player stats')}</h2>
               <p>{error}</p>
               <button class="btn btn-quiet" onClick={() => loadCardWars(true)}><Icon name="refresh" size={18} /> {t('Try again')}</button>
             </div>
           ) : (
-            <p class="empty-note center loading-note">{loading ? t('Loading…') : ''}</p>
+            <StatGhosts top={tab === 'players' ? 120 : undefined} tiles={tab === 'players' ? 8 : tab === 'progress' ? 4 : 6} />
           )
         ) : tab === 'progress' ? (
           <Progress data={data} />
@@ -124,19 +128,6 @@ export function CardWars({ query, switcher }: { query: URLSearchParams; switcher
           <Players data={data} />
         )}
       </div>
-    </div>
-  );
-}
-
-function Tile({ icon, label, value, sub, k }: { icon: UiName; label: string; value: string; sub: string; k: number }) {
-  return (
-    <div class="tile" style={{ '--k': k }}>
-      <div class="tile-top">
-        <span class="tile-ico"><Icon name={icon} size={14} stroke={2} /></span>
-        <span class="tile-label">{label}</span>
-      </div>
-      <div class="tile-value">{value}</div>
-      <div class="tile-sub">{sub}</div>
     </div>
   );
 }
@@ -193,14 +184,14 @@ function Players({ data }: { data: CardWarsStats }) {
       <RightNow data={data} />
 
       <div class="tiles eight">
-        <Tile k={0} icon="users" label={t('Players')} value={num(totals.players)} sub={t('{n} came back another day', { n: num(totals.returning) })} />
-        <Tile k={1} icon="calendar" label={t('Active this week')} value={num(totals.active7)} sub={t('{n} in 30 days', { n: num(totals.active30) })} />
-        <Tile k={2} icon="player-play" label={t('Sessions')} value={num(totals.sessions)} sub={avg ? t('about {time} each', { time: minText(avg) }) : t('{n} today', { n: num(today?.sessions ?? 0) })} />
+        <Tile k={0} icon="users" label={t('Players')} value={totals.players} sub={t('{n} came back another day', { n: num(totals.returning) })} />
+        <Tile k={1} icon="calendar" label={t('Active this week')} value={totals.active7} sub={t('{n} in 30 days', { n: num(totals.active30) })} />
+        <Tile k={2} icon="player-play" label={t('Sessions')} value={totals.sessions} sub={avg ? t('about {time} each', { time: minText(avg) }) : t('{n} today', { n: num(today?.sessions ?? 0) })} />
         <Tile k={3} icon="clock" label={t('Hours played')} value={hoursText(totals.playMin)} sub={t('longest {time}', { time: data.longest.n ? hoursText(data.longest.n) : '—' })} />
-        <Tile k={4} icon="swords" label={t('PvP matches')} value={num(totals.matches)} sub={t('{n} PvP players', { n: num(totals.pvpPlayers) })} />
-        <Tile k={5} icon="cards" label={t('Quest battles')} value={num(totals.questBattles)} sub={t('{n} today', { n: num(today?.questBattles ?? 0) })} />
-        <Tile k={6} icon="trophy" label={t('Most online')} value={num(peak.online.n)} sub={dateOf(peak.online.at)} />
-        <Tile k={7} icon="crown" label={t('Most in a match')} value={num(peak.inMatch.n)} sub={dateOf(peak.inMatch.at)} />
+        <Tile k={4} icon="swords" label={t('PvP matches')} value={totals.matches} sub={t('{n} PvP players', { n: num(totals.pvpPlayers) })} />
+        <Tile k={5} icon="cards" label={t('Quest battles')} value={totals.questBattles} sub={t('{n} today', { n: num(today?.questBattles ?? 0) })} />
+        <Tile k={6} icon="trophy" label={t('Most online')} value={peak.online.n} sub={dateOf(peak.online.at)} />
+        <Tile k={7} icon="crown" label={t('Most in a match')} value={peak.inMatch.n} sub={dateOf(peak.inMatch.at)} />
       </div>
 
       <OnlineCard now={data.now} series={data.series} wide />
@@ -437,7 +428,7 @@ function Progress({ data }: { data: CardWarsStats }) {
   return (
     <RevealStack>
       <div class="tiles four">
-        <Tile k={0} icon="users" label={t('Saves seen')} value={num(p.players)} sub={t('of {n} active in 30 days', { n: num(data.totals.active30) })} />
+        <Tile k={0} icon="users" label={t('Saves seen')} value={p.players} sub={t('of {n} active in 30 days', { n: num(data.totals.active30) })} />
         <Tile k={1} icon="map" label={t('Quests done')} value={seen ? dec(p.quests.avg) : '—'} sub={t('per player, on average')} />
         <Tile k={2} icon="star" label={t('Stars')} value={seen ? dec(stars) : '—'} sub={t('per player, on average')} />
         <Tile k={3} icon="trophy" label={t('PvP win rate')} value={seen ? `${Math.round(p.pvpWinRate)}%` : '—'} sub={t('from their saves')} />
@@ -541,12 +532,12 @@ function Pvp({ data }: { data: CardWarsStats }) {
   return (
     <RevealStack>
       <div class="tiles six">
-        <Tile k={0} icon="swords" label={t('Matches')} value={num(v.matches.total)} sub={t('{n} live now', { n: num(data.online.matches) })} />
-        <Tile k={1} icon="users" label={t('PvP players')} value={num(data.totals.pvpPlayers)} sub={t('{n} waiting now', { n: num(data.online.queued) })} />
+        <Tile k={0} icon="swords" label={t('Matches')} value={v.matches.total} sub={t('{n} live now', { n: num(data.online.matches) })} />
+        <Tile k={1} icon="users" label={t('PvP players')} value={data.totals.pvpPlayers} sub={t('{n} waiting now', { n: num(data.online.queued) })} />
         <Tile k={2} icon="hourglass" label={t('Average match')} value={v.decided ? minText(v.avgMinutes) : '—'} sub={v.decided ? t('{n} turns', { n: dec(v.avgTurns) }) : '—'} />
         <Tile k={3} icon="dice-5" label={t('First seat wins')} value={share(v.firstSeatWins, v.decided)} sub={t('of {n} with a winner', { n: num(v.decided) })} />
         <Tile k={4} icon="clock" label={t('Quick match wait')} value={v.via.queue ? secText(v.avgQueueSec) : '—'} sub={t('{n} quick matches', { n: num(v.via.queue ?? 0) })} />
-        <Tile k={5} icon="world" label={t('Private rooms')} value={num(v.rooms.created)} sub={t('{n} joined · {m} expired', { n: num(v.rooms.joined), m: num(v.rooms.expired) })} />
+        <Tile k={5} icon="world" label={t('Private rooms')} value={v.rooms.created} sub={t('{n} joined · {m} expired', { n: num(v.rooms.joined), m: num(v.rooms.expired) })} />
       </div>
 
       <HowPlayed data={data} />

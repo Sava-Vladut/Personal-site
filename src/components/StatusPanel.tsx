@@ -201,7 +201,7 @@ export function StatusPanel() {
         </div>
 
         <div class="share-parts">
-          <div class="share-parts-head">{t('Also show')}</div>
+          <h2 class="share-parts-head">{t('Also show')}</h2>
           {PARTS.filter((p) => p.key !== 'countdown' || countdowns.length).map((p) => (
             <label class="share-part" key={p.key}>
               <Icon name={p.icon} size={18} />

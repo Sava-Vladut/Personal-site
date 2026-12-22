@@ -12,6 +12,7 @@ import { MuscleIcon } from '../BodyMap';
 import { EQUIP_NAME, KIND_ICON, MUSCLE_NAME } from '../fitness';
 import { Icon } from '../icons';
 import { useMedia } from '../power';
+import { SearchField } from '../SearchField';
 import { Sheet } from '../Sheet';
 import { CreateMove } from './CreateMove';
 import { ExerciseInfo } from './ExerciseInfo';
@@ -210,10 +211,7 @@ export function Picker({ open, onClose, onPick, single }: { open: boolean; onClo
           )}
           <div class="wo-pick-col">
             <div class="wo-pick-search">
-              <label class="search">
-                <Icon name="search" size={18} />
-                <input type="search" value={q} enterkeyhint="search" placeholder={t('Search exercises')} aria-label={t('Search exercises')} onInput={(e) => setQ(e.currentTarget.value)} />
-              </label>
+              <SearchField value={q} onInput={setQ} label={t('Search exercises')} />
               {(muscles.length > 0 || equip.length > 0) && (
                 <button class="icon-btn small" onClick={() => (setMuscles([]), setEquip([]))} aria-label={t('Clear filters')} title={t('Clear filters')}>
                   <Icon name="x" size={18} />

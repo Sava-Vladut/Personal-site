@@ -4,6 +4,7 @@ import { shortDate } from '../lib/dates';
 import { goBack, navigate } from '../lib/router';
 import { RANGES, computeStats, coreCounts, fmtMood, skyWorlds, type RangeKey } from '../lib/stats';
 import { useEntries, useSettings } from '../lib/store';
+import { Icon, type UiName } from '../components/icons';
 import { PageHead } from '../components/PageHead';
 import { Sky } from '../components/Sky';
 import { Dex } from './stats/Dex';
@@ -13,13 +14,16 @@ import { MapTab } from './stats/Map';
 import { Overview } from './stats/Overview';
 import { Patterns } from './stats/Patterns';
 import { Weather } from './stats/Weather';
-import { Delta, RANGE_PHRASE } from './stats/parts';
+import { Delta, RANGE_PHRASE, RangeEmpty } from './stats/parts';
 import { CountUp } from '../components/charts';
 import { usePref } from '../lib/prefs';
 import '../styles/stats.css';
 import { t } from '../lib/i18n';
 
-const TABS = [['overview', t('Overview')], ['emotions', t('Emotions')], ['patterns', t('Patterns')], ['weather', t('Weather')], ['map', t('Map')], ['music', t('Music')], ['dex', t('Dex')]] as const;
+const TABS = [
+  ['overview', t('Overview'), 'chart-bar'], ['emotions', t('Emotions'), 'mood-smile'], ['patterns', t('Patterns'), 'calendar-stats'], ['weather', t('Weather'), 'cloud'],
+  ['map', t('Map'), 'map'], ['music', t('Music'), 'vinyl'], ['dex', t('Dex'), 'cards'],
+] as const satisfies readonly (readonly [string, string, UiName])[];
 type Tab = (typeof TABS)[number][0];
 
 function loadRange(): RangeKey {
@@ -59,6 +63,8 @@ export function Stats({ query }: { query: URLSearchParams }) {
     } catch {}
   };
 
+  const onAll = range === 'all' ? undefined : () => setRange('all');
+
   return (
     <div class="page stats-page">
       <div class="journal-top stats-top" style={{ '--sky': `var(--emo-${lead ?? 'hope-interest'})` }}>
@@ -66,6 +72,7 @@ export function Stats({ query }: { query: URLSearchParams }) {
         <PageHead
           title={t('Your patterns')}
           back={() => goBack()}
+          wheel world={lead}
           subtitle={tab === 'dex' ? t('Every feeling you have named, all time.') : tab === 'music' ? t('The eras of your music, and how they felt.') : lead ? <>{t('Mostly')} <b>{shortName(lead)}</b> {RANGE_PHRASE[range]}.</> : t('Your feelings, over time.')}
         />
 
@@ -87,9 +94,11 @@ export function Stats({ query }: { query: URLSearchParams }) {
           </div>
         )}
 
-        <div class="seg tabs" role="tablist" style={{ '--at': TABS.findIndex((t) => t[0] === tab), '--tabs': TABS.length }}>
-          {TABS.map(([id, name]) => (
-            <button role="tab" aria-selected={tab === id} onClick={() => { setLastTab(id); navigate('stats?tab=' + id, true); }}>{name}</button>
+        <div class="seg tabs st-tabs" role="tablist" style={{ '--at': TABS.findIndex((t) => t[0] === tab), '--tabs': TABS.length }}>
+          {TABS.map(([id, name, icon]) => (
+            <button role="tab" aria-selected={tab === id} onClick={() => { setLastTab(id); navigate('stats?tab=' + id, true); }}>
+              <Icon name={icon} size={16} /><span>{name}</span>
+            </button>
           ))}
         </div>
 
@@ -115,18 +124,15 @@ export function Stats({ query }: { query: URLSearchParams }) {
         ) : tab === 'dex' ? (
           <Dex />
         ) : !s.k.entries ? (
-          <div class="empty-note center">
-            <p>{t('Nothing logged in this range. Try a longer one.')}</p>
-            {range !== 'all' && <button class="btn btn-quiet" onClick={() => setRange('all')}>{t('Show all time')}</button>}
-          </div>
+          <RangeEmpty text={t('Nothing logged in this range. Try a longer one.')} onAll={onAll} />
         ) : tab === 'overview' ? (
           <Overview s={s} range={range} />
         ) : tab === 'emotions' ? (
           <Emotions s={s} range={range} />
         ) : tab === 'weather' ? (
-          <Weather s={s} />
+          <Weather s={s} onAll={onAll} />
         ) : tab === 'map' ? (
-          <MapTab s={s} />
+          <MapTab s={s} range={range} onAll={onAll} />
         ) : (
           <Patterns s={s} weekStart={weekStart} />
         )}

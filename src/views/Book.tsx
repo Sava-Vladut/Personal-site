@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { EMOTION, coreOf, shortName } from '../data/emotions';
+import { EMOTION, coreOf } from '../data/emotions';
 import { mentionsByBook, progressOf, renameMentions, STATUS_LABEL } from '../lib/books';
 import { plainText } from '../lib/body';
 import { hashOf } from '../lib/colors';
@@ -7,7 +7,8 @@ import { dayLabel, keyOf, todayKey } from '../lib/dates';
 import { previewOf } from '../lib/markdown';
 import { goBack, navigate } from '../lib/router';
 import { BOOK_STATUSES, MAX_PERSON_EMOTIONS, deleteBook, getBooks, getEntries, saveBook, saveEntry, toast, useBooks, useEntries, type Book, type BookStatus, type Entry } from '../lib/store';
-import { BookCover, Stars } from '../components/books';
+import { BookCover, shelfPatch, Stars } from '../components/books';
+import { WorldSplit } from '../components/charts';
 import { EmotionChip, EmotionPicker } from '../components/emotion';
 import { MentionText } from '../components/MentionText';
 import { Icon } from '../components/icons';
@@ -86,7 +87,7 @@ function DueCard({ b, notes, update }: { b: Book; notes: Entry[]; update: (patch
     rows.push(
       <li key={e.id} class="fade-arrive-soft">
         <span class="due-date"><span class="stamp faint" style={{ rotate: `${tilt(i + 2)}deg` }}>{stamped(e.date)}</span></span>
-        <a class="due-what due-note" href={'#/note/' + e.id} onClick={(ev) => { ev.preventDefault(); navigate('note/' + e.id); }}>{name}</a>
+        <a class="due-what due-note" href={'#/note/' + e.id} onClick={(ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); navigate('note/' + e.id); }}>{name}</a>
       </li>,
     );
   });
@@ -102,9 +103,9 @@ function DueCard({ b, notes, update }: { b: Book; notes: Entry[]; update: (patch
       <li key="pages" class="due-pages fade-arrive-soft">
         <span class="due-what">
           {t('On page')}
-          <input class="due-input" type="number" inputMode="numeric" min={0} value={b.page ?? ''} onInput={(e) => update({ page: num(e.currentTarget.value, 100_000) })} aria-label={t('Current page')} />
+          <label class="due-field"><input class="due-input" type="number" inputMode="numeric" min={0} value={b.page ?? ''} onInput={(e) => update({ page: num(e.currentTarget.value, 100_000) })} aria-label={t('Current page')} /></label>
           {t('of')}
-          <input class="due-input" type="number" inputMode="numeric" min={1} value={b.pages ?? ''} onInput={(e) => update({ pages: num(e.currentTarget.value, 100_000) })} aria-label={t('Pages')} />
+          <label class="due-field"><input class="due-input" type="number" inputMode="numeric" min={1} value={b.pages ?? ''} onInput={(e) => update({ pages: num(e.currentTarget.value, 100_000) })} aria-label={t('Pages')} /></label>
         </span>
         {pct !== null && <span class="stamp fade-arrive-soft" style={{ rotate: `${tilt(98)}deg` }}>{pct}%</span>}
       </li>,
@@ -136,6 +137,9 @@ const num = (v: string, max: number) => {
   const n = parseInt(v, 10);
   return Number.isFinite(n) && n > 0 ? Math.min(n, max) : null;
 };
+
+/** Where a book opened from a link goes back to. */
+const SHELF = 'media?tab=books';
 
 export function BookView({ id }: { id: string }) {
   const [draft, setDraft] = useState<Book | null>(() => getBooks().find((b) => b.id === id) ?? null);
@@ -205,7 +209,7 @@ export function BookView({ id }: { id: string }) {
   const felt = useMemo(() => {
     const worlds = new Map<string, number>();
     for (const e of notes) for (const eid of e.emotions) worlds.set(coreOf(eid).id, (worlds.get(coreOf(eid).id) ?? 0) + 1);
-    return { total: [...worlds.values()].reduce((a, b) => a + b, 0), worlds: [...worlds].sort((a, b) => b[1] - a[1]) };
+    return { total: [...worlds.values()].reduce((a, b) => a + b, 0), cores: [...worlds].map(([id, count]) => ({ id, count })) };
   }, [notes]);
 
   const groups = useMemo(() => {
@@ -224,7 +228,7 @@ export function BookView({ id }: { id: string }) {
         <div class="empty">
           <h2 class="title-s">{t('This book isn’t on your shelf')}</h2>
           <p>{t('It may have been deleted.')}</p>
-          <button class="btn btn-primary" onClick={() => goBack('media')}>{t('Back to media')}</button>
+          <button class="btn btn-primary" onClick={() => goBack(SHELF)}>{t('Back to your shelf')}</button>
         </div>
       </div>
     );
@@ -238,7 +242,7 @@ export function BookView({ id }: { id: string }) {
     await pendingSave.current;
     try {
       const removed = await deleteBook(draft.id);
-      if (alive.current) goBack('media');
+      if (alive.current) goBack(SHELF);
       if (removed) toast(t('Book removed'), { label: t('Undo'), run: () => saveBook(removed) });
     } catch {
       removing.current = false;
@@ -251,21 +255,13 @@ export function BookView({ id }: { id: string }) {
     if (leaving.current) return;
     leaving.current = true;
     await flush();
-    if (!dirty.current && alive.current && !removing.current) goBack('media');
+    if (!dirty.current && alive.current && !removing.current) goBack(SHELF);
     else leaving.current = false;
   };
 
-  /** Moving between shelves fills in the dates you'd otherwise have to: started when you begin, finished when you're done. */
   const setShelf = (s: BookStatus) => {
     if (s === draft.status) return;
-    const today = todayKey();
-    const patch: Partial<Book> = { status: s };
-    if (s === 'reading' && !draft.started) patch.started = today;
-    if (s === 'reading') patch.finished = null;
-    if ((s === 'read' || s === 'dnf') && !draft.finished) patch.finished = today;
-    if (s === 'read' && draft.pages) patch.page = draft.pages;
-    if (s === 'want') Object.assign(patch, { started: null, finished: null, page: null });
-    update(patch);
+    update(shelfPatch(draft, s));
     if (s === 'read') toast(draft.title.trim() ? t('Finished {title}!', { title: draft.title.trim() }) : t('Finished it!'), { label: t('Write about it'), run: () => write() });
   };
 
@@ -357,17 +353,15 @@ export function BookView({ id }: { id: string }) {
       <section class="section">
         <div class="row between">
           <h2 class="section-title">{t('In your journal')}</h2>
-          {notes.length > 0 && <span class="muted small">{notes.length} {notes.length === 1 ? 'note' : 'notes'}</span>}
+          {notes.length > 0 && <span class="muted small">{count(notes.length, 'note', 'notes')}</span>}
         </div>
         <div class="row gap-s person-actions">
           <button class="btn btn-quiet grow" onClick={write}><Icon name="pencil" size={18} /> {t('Write about it')}</button>
         </div>
         {felt.total > 0 && (
           <div class="card person-felt fade-arrive-soft">
-            <div class="chart-title">{t('How your notes about it felt')}</div>
-            <div class="split-bar" role="img" aria-label={felt.worlds.map(([c, n]) => `${shortName(c)} ${Math.round((n / felt.total) * 100)}%`).join(', ')}>
-              {felt.worlds.map(([c, n]) => <i style={{ flex: n, background: `var(--emo-${c})` }} title={`${shortName(c)} · ${n}`} />)}
-            </div>
+            <h3 class="chart-title">{t('How your notes about it felt')}</h3>
+            <WorldSplit cores={felt.cores} total={felt.total} />
           </div>
         )}
         {groups.length ? (

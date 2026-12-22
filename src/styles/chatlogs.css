@@ -8,7 +8,7 @@
 /* ---------- the header: a channel and a user ---------- */
 
 .cl-find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; margin-top: 4px; }
-.cl-find .search { min-width: 0; margin: 0; background: color-mix(in oklab, var(--surface-2) 60%, var(--bg)); }
+.cl-find .search { min-width: 0; max-width: none; margin: 0; background: color-mix(in oklab, var(--surface-2) 60%, var(--bg)); }
 @media (max-width: 559.98px) {
   .cl-find { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .cl-find .btn { grid-column: 1 / -1; }
@@ -60,7 +60,7 @@
 /* ---------- the lines ---------- */
 
 .cl-log-head { align-items: flex-start; }
-.cl-month-nav { display: flex; gap: 4px; flex: none; }
+.cl-month-nav { display: flex; gap: 8px; flex: none; }
 .cl-search { margin-bottom: 10px; }
 .cl-search .search { margin: 0; }
 .cl-filters { margin: 0 0 10px; }

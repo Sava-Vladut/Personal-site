@@ -9,7 +9,7 @@
 }
 .av-hero > * { position: relative; }
 .av-tree { position: absolute; right: -14px; bottom: -18px; opacity: 0.16; pointer-events: none; }
-/* snow: two sheets of dots drifting down at different speeds */
+/* snow: two sheets of dots drifting down at different speeds for half a minute, then lying still */
 .av-snow, .av-snow::after {
   position: absolute; inset: -120px 0 0; content: ''; pointer-events: none; opacity: 0.55;
   background-image:
@@ -17,9 +17,9 @@
     radial-gradient(3px 3px at 62px 78px, #fff 50%, transparent 51%),
     radial-gradient(2px 2px at 98px 40px, #fff 50%, transparent 51%);
   background-size: 120px 120px;
-  animation: av-fall 9s linear infinite;
+  animation: av-fall 9s linear 3; /* ends where it began, so it settles without a jump */
 }
-.av-snow::after { inset: 0; background-size: 80px 120px; background-position: 30px 60px; opacity: 0.6; animation-duration: 15s; }
+.av-snow::after { inset: 0; background-size: 80px 120px; background-position: 30px 60px; opacity: 0.6; animation-duration: 15s; animation-iteration-count: 2; }
 @keyframes av-fall { to { transform: translateY(120px); } }
 
 .av-label {
@@ -39,8 +39,16 @@
 
 /* ---------- the doors ---------- */
 
-.av-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
-@media (min-width: 720px) { .av-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; } }
+.av-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+/* a week across */
+@media (min-width: 720px) { .av-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; } }
+/* a wide screen: how far you've got stays in view at the left, the doors beside it */
+@media (min-width: 1024px) {
+  .av-home { display: grid; grid-template-columns: 360px minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .av-hero { position: sticky; top: 18px; }
+  .av-doors { max-width: 760px; }
+  .av-doors > .section:first-child { margin-top: 0; }
+}
 
 .av-door {
   position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; min-width: 0;
@@ -81,15 +89,8 @@
 .av-sheet-n { font: var(--w-bold) var(--text-2xl)/1.1 var(--sans); letter-spacing: -0.02em; }
 
 /* the plans a power door can start from: the ones that are enough get a green tick */
-.av-plans { display: grid; gap: 6px; width: 100%; }
-.av-plan {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px;
-  border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer;
-  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease);
-}
-.av-plan:active { transform: scale(0.98); }
-@media (hover: hover) { .av-plan:hover { background: color-mix(in oklab, var(--ink) 6%, var(--surface-2)); } }
-.av-plan-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--w-medium); }
+.av-plans { width: 100%; }
+.av-plan-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--w-medium); }
 .av-plan > svg { color: var(--ink-3); }
 .av-plan.is-enough > svg { color: var(--av-green); }
 

@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { coreOf } from '../data/emotions';
-import { navigate } from '../lib/router';
-import { ago, connectGithub, forgetRepos, getReadme, githubStatus, listGhRepos, relogin, repoFullName, useLoad, type GhRepo, type GithubStatus } from '../lib/github';
+import { keepOnLeave, kept, navigate } from '../lib/router';
+import { ago, cachedRepos, connectGithub, excerpts, forgetRepos, getReadme, githubStatus, listGhRepos, relogin, repoFullName, useLoad, type GhRepo, type GithubStatus } from '../lib/github';
 import { watchView } from '../lib/inView';
 import { readmeExcerpt } from '../components/Readme';
 import { usePref } from '../lib/prefs';
 import { repoIdOf, toast, useReady, useRepos, type Repo } from '../lib/store';
-import { CountUp } from '../components/charts';
 import { feltWorlds } from '../components/cloud';
+import { MediaHead, SortChip, SORTS, type Sort } from '../components/collection';
 import { EmotionChip } from '../components/emotion';
 import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
+import { SearchField } from '../components/SearchField';
 import { Sky } from '../components/Sky';
 import { Stars } from '../components/books';
 import { languageColor } from '../components/repos';
-import { noun, t } from '../lib/i18n';
+import { count, t } from '../lib/i18n';
+import '../styles/media.css';
 import '../styles/repos.css';
 
 type Filter = 'all' | 'journaled' | 'public' | 'private';
@@ -30,7 +32,7 @@ const journaled = (r: Repo | null) => !!r && (r.rating > 0 || r.emotions.length 
 
 function RepoRow({ row, last, i, connected }: { row: Row; last: boolean; i: number; connected: boolean }) {
   const card = useRef<HTMLButtonElement>(null);
-  const [excerpt, setExcerpt] = useState('');
+  const [excerpt, setExcerpt] = useState(() => excerpts.get(row.id) ?? '');
   useEffect(() => {
     if (!connected || !card.current) return;
     let alive = true;
@@ -39,7 +41,9 @@ function RepoRow({ row, last, i, connected }: { row: Row; last: boolean; i: numb
       if (!visible || started) return;
       started = true;
       getReadme(row.id.slice(2)).then(({ text }) => {
-        if (alive) setExcerpt(text ? readmeExcerpt(text) : '');
+        const lines = text ? readmeExcerpt(text) : '';
+        excerpts.set(row.id, lines);
+        if (alive) setExcerpt(lines);
       }).catch(() => {}); // A preview is optional; the repo page offers retry and sign-in.
     };
     const stop = typeof IntersectionObserver === 'undefined' ? (load(true), () => {}) : watchView(card.current, load);
@@ -69,16 +73,29 @@ function RepoRow({ row, last, i, connected }: { row: Row; last: boolean; i: numb
   );
 }
 
+/** Repos on their way: quiet cards where they'll be. */
+const GhostRepos = () => (
+  <ol class="repo-tree" aria-hidden="true">
+    {Array.from({ length: 5 }, () => <li class="repo-item is-ghost"><span class="repo-branch">├─</span><span class="repo-card card"><span class="ghost" /><span class="ghost" /></span></li>)}
+  </ol>
+);
+
 /** Your GitHub repos, listed like a directory under a sky of code: rate them, say how they feel, and keep what you learn. */
 export function Repos() {
   const saved = useRepos();
   const ready = useReady();
   const [filter, setFilter] = usePref<Filter>('repos-filter', 'all', FILTERS);
-  const [searching, setSearching] = useState(false);
-  const [q, setQ] = useState('');
+  const [sort, setSort] = usePref<Sort>('repos-sort', 'recent', SORTS.map(([s]) => s));
+  // back from a repo: the same search
+  const [q, setQ] = useState(() => kept<{ q: string }>('repos').q ?? '');
+  const now = useRef(q);
+  now.current = q;
+  useEffect(() => keepOnLeave(() => ({ repos: { q: now.current } })), []);
   const [revision, setRevision] = useState(0);
   // Kept apart from the list: GitHub failing to list your repos (slow, or the server restarting) leaves you logged in.
-  const [status, setStatus] = useState<GithubStatus>();
+  // A list read earlier this visit is drawn at once, so coming back finds the page as tall as it was left.
+  const [known] = useState(cachedRepos);
+  const [status, setStatus] = useState<GithubStatus | undefined>(known ? { configured: true, connected: true } : undefined);
   const live = useLoad(async () => {
     const s = await githubStatus();
     // GitHub ended this login: log in again by itself (a moment on GitHub and back), the page waiting meanwhile
@@ -92,7 +109,7 @@ export function Repos() {
       if ((e as { status?: number }).status === 401) setStatus({ ...s, connected: false, offline: false });
       throw e;
     }
-  }, 0);
+  }, 0, known && { items: known });
   const items = live.data?.items;
   // Back from GitHub's login: only a login that didn't happen is worth a word; the address loses its ?github= either way.
   useEffect(() => {
@@ -126,15 +143,18 @@ export function Repos() {
     const list = rows.filter((r) =>
       (filter === 'all' || (filter === 'journaled' ? journaled(r.saved) : filter === 'private' ? r.private : !r.private))
       && words.every((w) => `${r.name} ${r.description} ${r.language}`.toLowerCase().includes(w)));
-    if (filter === 'journaled') list.sort((a, b) => (b.saved?.updated ?? 0) - (a.saved?.updated ?? 0));
+    // recent is GitHub's own order, the last pushed first; among those you've journaled, the last you wrote about
+    if (sort === 'title') list.sort((a, b) => a.name.slice(a.name.indexOf('/') + 1).localeCompare(b.name.slice(b.name.indexOf('/') + 1), undefined, { sensitivity: 'base' }));
+    else if (sort === 'rating') list.sort((a, b) => (b.saved?.rating ?? 0) - (a.saved?.rating ?? 0));
+    else if (filter === 'journaled') list.sort((a, b) => (b.saved?.updated ?? 0) - (a.saved?.updated ?? 0));
     return list;
-  }, [rows, filter, q]);
+  }, [rows, filter, sort, q]);
 
   const worlds = useMemo(() => feltWorlds(saved, QUIET), [saved]);
   const connected = !!status?.connected;
-  const stats: [number, string][] = rows.length
-    ? [[rows.length, t('repos')], ...(connected ? [[rows.filter((r) => r.private).length, t('private')] as [number, string]] : []), [rows.filter((r) => journaled(r.saved)).length, t('journaled')]]
-    : [];
+  const isPrivate = rows.filter((r) => r.private).length;
+  const written = rows.filter((r) => journaled(r.saved)).length;
+  const summary = [count(rows.length, 'repo', 'repos'), connected && `${isPrivate} ${t('private')}`, `${written} ${t('journaled')}`].filter(Boolean).join(' · ');
 
   const refresh = () => { forgetRepos(); setRevision((n) => n + 1); live.reload(); };
 
@@ -144,55 +164,21 @@ export function Repos() {
         <Sky world={worlds[0]} worlds={worlds} letters="repos" />
         <PageHead
           title={t('Your repos')}
-          subtitle={!rows.length ? t('Rate the things you build, say how they make you feel, and read their story in commits.') : undefined}
+          subtitle={rows.length ? summary : t('Rate the things you build, say how they make you feel, and read their story in commits.')}
           wheel world={worlds[0]}
-          actions={<>
-            {rows.length > 0 && (
-              <button class="icon-btn" aria-pressed={searching} aria-label={t('Search your repos')} title={t('Search')} onClick={() => { setSearching(!searching); if (searching) setQ(''); }}>
-                <Icon name="search" />
-              </button>
-            )}
-            {connected && (
-              <button class="icon-btn" onClick={refresh} aria-label={t('Reload from GitHub')} title={t('Reload from GitHub')} disabled={live.loading}>
-                <Icon name="refresh" />
-              </button>
-            )}
-          </>}
+          actions={connected && (
+            <button class="icon-btn" onClick={refresh} aria-label={t('Reload from GitHub')} title={t('Reload from GitHub')} disabled={live.loading}>
+              <Icon name="refresh" />
+            </button>
+          )}
         />
-
-        {stats.length > 0 && (
-          <div class="media-stats">
-            {stats.map(([value, label], i) => (
-              <span class="stat" style={{ '--i': i }}>
-                <b><CountUp value={value} /></b>
-                <small>{label}</small>
-              </span>
-            ))}
-          </div>
-        )}
-
-        {rows.length > 0 && (
-          <div class="chips scroll-x filters media-filters fade-arrive" role="toolbar" aria-label={t('Filter repos')}>
-            {FILTERS.filter((f) => connected || f === 'all' || f === 'journaled').map((f) => (
-              <button class="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {{ all: t('All'), journaled: t('Journaled'), public: t('Public'), private: t('Private') }[f]}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {searching && rows.length > 0 && (
-          <label class="search">
-            <Icon name="search" size={18} />
-            <input type="search" autoFocus placeholder={t('Search your repos')} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={t('Search your repos')} />
-          </label>
-        )}
+        {rows.length > 0 && <SearchField value={q} onInput={setQ} label={t('Search your repos')} />}
       </div>
 
       <div class="media-panel">
-        {live.loading && !items && <p class="repo-wait loading-note">{t('Reading your repos from GitHub…')}</p>}
         {live.error && !live.loading && (
           <div class="empty">
+            <h2 class="title-s">{t('Couldn’t load your repos')}</h2>
             <p>{live.error}</p>
             <button class="btn btn-quiet" onClick={refresh}><Icon name="refresh" size={18} /> {t('Try again')}</button>
           </div>
@@ -212,6 +198,18 @@ export function Repos() {
         {ready && connected && items && !rows.length && (
           <div class="empty"><h2 class="title-s">{t('No repos yet')}</h2><p>{t('Repos you own on GitHub show up here.')}</p></div>
         )}
+        {rows.length > 0 && (
+          <>
+            <MediaHead title={q.trim() ? t('Found') : t('All repos')} count={shown.length}><SortChip sort={sort} onSort={setSort} /></MediaHead>
+            <div class="chips scroll-x mx-chips fade-arrive-soft" role="toolbar" aria-label={t('Filter repos')}>
+              {FILTERS.filter((f) => connected || f === 'all' || f === 'journaled').map((f) => (
+                <button class="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {{ all: t('All'), journaled: t('Journaled'), public: t('Public'), private: t('Private') }[f]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {rows.length > 0 && !shown.length && (
           <div class="empty-note center">
             <p>{filter === 'journaled' && !q.trim() ? t('Nothing journaled yet. Open a repo to rate it or say how it feels.') : t('No repos match.')}</p>
@@ -220,11 +218,11 @@ export function Repos() {
         )}
 
         {shown.length > 0 && (
-          <ol class="repo-tree" key={filter + q}>
+          <ol class="repo-tree" key={filter + sort}>
             {shown.map((row, i) => <RepoRow key={`${row.id}:${revision}`} row={row} last={i === shown.length - 1} i={i} connected={connected} />)}
           </ol>
         )}
-        {shown.length > 0 && <p class="repo-count muted small fade-arrive-soft">{shown.length} {noun(shown.length, 'repo', 'repos')}</p>}
+        {live.loading && !items && <GhostRepos />}
       </div>
     </div>
   );

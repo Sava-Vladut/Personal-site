@@ -1,8 +1,8 @@
 // Your body weight today: what body moves count from. One weigh-in a day (weighing again replaces it); past workouts keep
 // the weight they were done at.
 import { useEffect, useState } from 'preact/hooks';
-import { MAX_BW, MIN_BW, weightOn } from '../../lib/fitness';
-import { saveWeighIn, toast, uid, useWeighIns } from '../../lib/store';
+import { MAX_BW, MIN_BW, weightOn, type WeighIn } from '../../lib/fitness';
+import { deleteWeighIn, saveWeighIn, toast, uid, useWeighIns } from '../../lib/store';
 import { dayLabel, todayKey } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
@@ -17,24 +17,44 @@ export function WeighInSheet({ open, onClose }: { open: boolean; onClose: () => 
   const list = useWeighIns();
   const [kg, setKg] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  // a past weigh-in being put right; without one it's today's
+  const [fixing, setFixing] = useState<WeighIn | null>(null);
   useEffect(() => {
-    if (open) setKg(weightOn(list, todayKey()));
+    if (!open) return;
+    setFixing(null);
+    setKg(weightOn(list, todayKey()));
   }, [open]);
 
   const ok = kg !== null && kg >= MIN_BW && kg <= MAX_BW;
   const save = async () => {
     if (!ok) return;
-    const today = todayKey(), was = list.find((w) => w.day === today), now = Date.now();
+    const day = fixing?.day ?? todayKey(), was = list.find((w) => w.day === day), now = Date.now();
     setBusy(true);
     try {
-      await saveWeighIn({ id: was?.id ?? uid(), day: today, kg: fit(kg), created: was?.created ?? now, updated: now });
+      await saveWeighIn({ id: was?.id ?? uid(), day, kg: fit(kg), created: was?.created ?? now, updated: now });
       haptic(10);
-      toast(t('Weight saved: {kg}', { kg: kgText(fit(kg)) }));
+      toast(t('Weight saved: {kg}', { kg: kgText(fit(kg)) }), was && fixing ? { label: t('Undo'), run: () => saveWeighIn(was) } : undefined);
       onClose();
     } catch {
       toast(t('Couldn’t save your weight. Try again.'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const fix = (w: WeighIn) => {
+    const on = fixing?.id !== w.id;
+    setFixing(on ? w : null);
+    setKg(on ? w.kg : weightOn(list, todayKey()));
+  };
+  const remove = async (w: WeighIn) => {
+    if (fixing?.id === w.id) fix(w);
+    haptic();
+    try {
+      const removed = await deleteWeighIn(w.id);
+      if (removed) toast(t('Weigh-in deleted'), { label: t('Undo'), run: () => saveWeighIn(removed) });
+    } catch {
+      toast(t('Couldn’t save your weight. Try again.'));
     }
   };
 
@@ -46,7 +66,7 @@ export function WeighInSheet({ open, onClose }: { open: boolean; onClose: () => 
       footer={
         <button class="btn btn-primary wo-wide" onClick={save} disabled={!ok || busy}>
           <Icon name="check" size={18} />
-          {busy ? t('Saving…') : t('Save for today')}
+          {busy ? t('Saving…') : fixing ? t('Save for {day}', { day: dayLabel(fixing.day) }) : t('Save for today')}
         </button>
       }
     >
@@ -77,9 +97,14 @@ export function WeighInSheet({ open, onClose }: { open: boolean; onClose: () => 
             <h3 class="wo-label"><Icon name="history" size={14} />{t('Last weigh-ins')}</h3>
             <div class="card list">
               {list.slice(0, 5).map((w) => (
-                <div key={w.id} class="list-row wo-weigh-row">
-                  <span>{dayLabel(w.day)}</span>
-                  <b>{kgText(w.kg)}</b>
+                <div key={w.id} class="wo-weigh-row">
+                  <button class="list-row action" aria-pressed={fixing?.id === w.id} onClick={() => fix(w)} title={t('Change this weigh-in')}>
+                    <span>{dayLabel(w.day)}</span>
+                    <b>{kgText(w.kg)}</b>
+                  </button>
+                  <button class="icon-btn small" onClick={() => remove(w)} aria-label={t('Delete the weigh-in of {day}', { day: dayLabel(w.day) })} title={t('Delete')}>
+                    <Icon name="trash" size={16} />
+                  </button>
                 </div>
               ))}
             </div>

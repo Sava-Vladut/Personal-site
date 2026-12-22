@@ -2,6 +2,7 @@ import { useMemo } from 'preact/hooks';
 import { coreOf, shortName } from '../../data/emotions';
 import { navigate } from '../../lib/router';
 import { addedAt, usePeriods, useSongs, type Song } from '../../lib/store';
+import { LegendItem, RevealStack, WorldSplit } from '../../components/charts';
 import { EmotionChip } from '../../components/emotion';
 import { Icon } from '../../components/icons';
 import { Covers, MusicWave, periodName, periodPaint, spanLabel, spanOf } from '../../components/periods';
@@ -38,27 +39,24 @@ export function Eras() {
     );
 
   return (
-    <div class="stack eras">
-      <section class="card chart-card">
+    <RevealStack>
+      <section class="card chart-card wide">
         <h3 class="chart-title">{t('Your music over time')}</h3>
         <MusicWave songs={songs} periods={periods} />
       </section>
 
       {felt.total > 0 && (
-        <section class="card chart-card">
+        <section class="card chart-card wide">
           <h3 class="chart-title">{t('How your eras felt')}</h3>
-          <div class="split-bar" role="img" aria-label={felt.list.map(([c, n]) => `${shortName(c)} ${Math.round((n / felt.total) * 100)}%`).join(', ')}>
-            {felt.list.map(([c, n]) => <i style={{ flex: n, background: `var(--emo-${c})` }} title={`${shortName(c)} · ${Math.round((n / felt.total) * 100)}%`} />)}
-          </div>
-          <div class="eras-legend">
-            {felt.list.slice(0, 4).map(([c, n]) => <span><i style={{ background: `var(--emo-${c})` }} /> {shortName(c)} <b>{Math.round((n / felt.total) * 100)}%</b></span>)}
+          <div class="era-split"><WorldSplit cores={felt.list.map(([id, count]) => ({ id, count }))} total={felt.total} label={t('How your eras felt')} share /></div>
+          <div class="legend">
+            {felt.list.slice(0, 4).map(([c, n]) => <LegendItem core={c} label={`${shortName(c)} ${Math.round((n / felt.total) * 100)}%`} />)}
           </div>
         </section>
       )}
 
-      <div class="eras-list">
-        {eras.map(({ p, span, list }) => (
-          <article class="card era" style={{ '--paint': periodPaint(p) }}>
+      {eras.map(({ p, span, list }) => (
+          <article key={p.id} class="card era" style={{ '--paint': periodPaint(p) }}>
             <div class="era-head">
               <Covers songs={list} n={4} />
               <div class="era-title">
@@ -77,8 +75,7 @@ export function Eras() {
               {list.length > 5 && <span class="muted small">{t('and {n} more', { n: list.length - 5 })}</span>}
             </div>
           </article>
-        ))}
-      </div>
-    </div>
+      ))}
+    </RevealStack>
   );
 }

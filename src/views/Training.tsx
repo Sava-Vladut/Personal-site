@@ -85,8 +85,10 @@ export function Training({ query }: { id: string; query: URLSearchParams }) {
       <div class="journal-top stats-top" style={{ '--sky': 'var(--emo-hope-interest)' }}>
         <Sky world="hope-interest" />
         <PageHead
-          title={t('Workouts')}
+          title={t('Training stats')}
           back={() => goBack()}
+          wheel
+          world="hope-interest"
           actions={
             <button class="icon-btn" onClick={() => navigate('workout')} aria-label={t('Go to Workout')} title={t('Go to Workout')}>
               <Icon name="barbell" />

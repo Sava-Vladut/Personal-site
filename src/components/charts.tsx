@@ -104,6 +104,9 @@ export const showTip = (x: number, y: number, content: ComponentChildren) => {
   lastShow = performance.now();
   setTip({ x, y, content });
 };
+/** Whether the last press was a finger or a pen: the first tap on a mark shows its tooltip, where a click may do more. */
+let finger = false;
+export const touched = () => finger;
 export const hideTip = () => { moving = null; if (tip) setTip(null); };
 
 // a pointer moving over a mark asks for its tooltip at most once a frame (building it and redrawing the layer on every
@@ -142,11 +145,15 @@ export function TooltipLayer() {
   useEffect(() => {
     const f = () => force((n) => n + 1);
     tipSubs.add(f);
-    const away = () => performance.now() - lastShow > 60 && hideTip();
+    const press = (e: PointerEvent) => void (finger = e.pointerType !== 'mouse');
+    // not when the press is on the tooltip itself (a button in it)
+    const away = (e: PointerEvent) => performance.now() - lastShow > 60 && !(e.target as Element).closest?.('.tooltip') && hideTip();
+    addEventListener('pointerdown', press, { capture: true, passive: true });
     addEventListener('pointerdown', away);
     addEventListener('scroll', hideTip, { capture: true, passive: true });
     return () => {
       tipSubs.delete(f);
+      removeEventListener('pointerdown', press, { capture: true });
       removeEventListener('pointerdown', away);
       removeEventListener('scroll', hideTip, { capture: true });
     };
@@ -482,17 +489,26 @@ export function MixChart({ buckets, step }: { buckets: Bucket[]; step: number })
 
 /* ---------- one bar split by world: unpleasant worlds on the left, pleasant on the right ---------- */
 
-export function WorldSplit({ cores, total }: { cores: { id: string; count: number }[]; total: number }) {
+export function WorldSplit({ cores, total, label, share }: {
+  cores: { id: string; count: number }[];
+  total: number;
+  label?: string;
+  /** the counts are weights, not entries: only their share is shown */
+  share?: boolean;
+}) {
   const by = new Map(cores.map((c) => [c.id, c.count]));
   const segs = PICKER_ORDER.map((id) => ({ id, count: by.get(id) ?? 0 })).filter((x) => x.count > 0);
   return (
-    <div class="split-bar world-split">
-      {segs.map((x, i) => (
-        <i
-          style={{ flexGrow: x.count, background: `var(--emo-${x.id})`, '--k': i }}
-          {...tipProps(() => <TipRow value={`${x.count} · ${pct(total ? x.count / total : 0)}`} label={shortName(x.id)} color={`var(--emo-${x.id})`} />, `${shortName(x.id)}: ${x.count}`)}
-        />
-      ))}
+    <div class="split-bar world-split" role={label ? 'group' : undefined} aria-label={label}>
+      {segs.map((x, i) => {
+        const part = pct(total ? x.count / total : 0);
+        return (
+          <i
+            style={{ flexGrow: x.count, background: `var(--emo-${x.id})`, '--k': i }}
+            {...tipProps(() => <TipRow value={share ? part : `${x.count} · ${part}`} label={shortName(x.id)} color={`var(--emo-${x.id})`} />, `${shortName(x.id)}: ${share ? part : x.count}`)}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -582,7 +598,7 @@ export function MoodRows({ rows }: { rows: { label: string; icon?: UiName; core?
             </>
           ), `${r.label}: ${fmtMood(m)}, ${count(r.n, 'entry', 'entries')}`)}>
             <span class="mr-label">
-              {r.icon ? <Icon name={r.icon} size={15} /> : r.core ? <Sprite core={r.core} size={12} /> : null}
+              {r.icon ? <Icon name={r.icon} size={16} /> : r.core ? <Sprite core={r.core} size={12} /> : null}
               <span>{r.label}</span>
             </span>
             <span class="mr-track">
@@ -652,7 +668,11 @@ export const HeatLegend = () => (
 
 type Day = { core: string | null; n: number; mood: number | null };
 
-export function MoodCalendar({ calendar, start, end, weekStart }: { calendar: Map<string, Day>; start: string; end: string; weekStart: 0 | 1 }) {
+export function MoodCalendar({ calendar, start, end, weekStart, onDay, link }: {
+  calendar: Map<string, Day>; start: string; end: string; weekStart: 0 | 1;
+  /** opens a day that has something in it, and what its tooltip says about that */
+  onDay?: (day: string) => void; link?: (day: string) => ComponentChildren;
+}) {
   const span = diffDays(start, end) + 1;
   const cell = (k: string, inRange: boolean) => {
     const d = calendar.get(k);
@@ -672,8 +692,14 @@ export function MoodCalendar({ calendar, start, end, weekStart }: { calendar: Ma
                 <TipRow value={fmtMood(d.mood)} label={t('mood')} />
               </>
             ) : <span>{t('Nothing logged')}</span>}
+            {d && link?.(k)}
           </>
         ), shortDate(k)) : {})}
+        {...(inRange && d && onDay ? {
+          role: 'button',
+          onClick: () => touched() || onDay(k),
+          onKeyDown: (e: KeyboardEvent) => e.key === 'Enter' && onDay(k),
+        } : {})}
       />
     );
   };

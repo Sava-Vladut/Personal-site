@@ -66,38 +66,37 @@ function withToday(plan: Routine, items: Item[]): Routine {
   };
 }
 
-export function FinishSheet({ open, w, onClose, onSave, onDiscard }: {
+export function FinishSheet({ open, w, onChange, onClose, onSave, onDiscard }: {
   open: boolean;
   w: Workout;
+  /** How it went and the note go on the workout as they're given, so closing this to do one more set keeps them. */
+  onChange: (x: Partial<Pick<Workout, 'feel' | 'note'>>) => void;
   onClose: () => void;
   onSave: (w: Workout, plan: Routine | null) => void;
   onDiscard: () => void;
 }) {
   const all = useWorkouts();
   const plan = useRoutines().find((r) => r.id === w.plan) ?? null;
-  const [feel, setFeel] = useState(0);
-  const [note, setNote] = useState('');
+  const { feel, note } = w;
   const [toPlan, setToPlan] = useState(false);
   const [asPlan, setAsPlan] = useState(false);
   // it ended when Finish was tapped, not when the note was done
   const [end, setEnd] = useState(Date.now);
   useEffect(() => {
     if (!open) return;
-    setFeel(w.feel);
-    setNote(w.note);
     setToPlan(false);
     setAsPlan(false);
     setEnd(Date.now());
   }, [open]);
 
   const kept = useMemo(() => keptItems(w.items), [w.items]);
-  const records = useMemo(() => (open ? recordsOf(w, all) : []), [open, w, all]);
+  const records = useMemo(() => (open ? recordsOf(w, all) : []), [open, w.items, all]);
   const power = workoutPower(w);
   const sets = kept.reduce((n, it) => n + it.sets.length, 0);
   const met = w.target > 0 && power >= w.target;
   const fromPlan = !!plan && kept.some((it) => plan.items.some((pi) => pi.move.id === it.move.id));
   // the gauge: against the target, or (with none) what every set would have come to; a notch where last time on this plan did
-  const whole = useMemo(() => (open ? itemParts(w.items, w.bw, lastSets(all, w.id)).reduce((a, x) => a + x.p, 0) : 0), [open, w, all]);
+  const whole = useMemo(() => (open ? itemParts(w.items, w.bw, lastSets(all, w.id)).reduce((a, x) => a + x.p, 0) : 0), [open, w.items, all]);
   const lastTime = useMemo(() => {
     const l = open && w.plan ? lastPlanWorkout(all, w.plan) : undefined;
     return l ? workoutPower(l) : 0;
@@ -112,7 +111,7 @@ export function FinishSheet({ open, w, onClose, onSave, onDiscard }: {
   }, [open]);
 
   const save = () => {
-    const done = { ...w, items: kept, end, feel, note: note.trim() };
+    const done = { ...w, items: kept, end, note: note.trim() };
     if (plan) return onSave(done, toPlan ? withToday(plan, kept) : null);
     // kept as a plan, the workout counts as done from it
     const made = asPlan ? planOf(w, kept, power) : null;
@@ -196,7 +195,7 @@ export function FinishSheet({ open, w, onClose, onSave, onDiscard }: {
           <h3 class="section-title"><Icon name="mood-smile" size={16} />{t('How did it go?')}</h3>
           <div class="wo-feel" role="radiogroup" aria-label={t('How did it go?')}>
             {FEELS.slice(1).map(([icon, label], i) => (
-              <button key={icon} role="radio" aria-checked={feel === i + 1} onClick={() => setFeel(feel === i + 1 ? 0 : i + 1)} aria-label={label} title={label}>
+              <button key={icon} role="radio" aria-checked={feel === i + 1} onClick={() => onChange({ feel: feel === i + 1 ? 0 : i + 1 })} aria-label={label} title={label}>
                 <Icon name={icon} size={24} />
               </button>
             ))}
@@ -206,7 +205,7 @@ export function FinishSheet({ open, w, onClose, onSave, onDiscard }: {
 
         <label class="wo-sum-part">
           <span class="field-label row gap-s"><Icon name="pencil" size={16} />{t('Note')}</span>
-          <textarea class="input" rows={3} maxLength={20_000} value={note} placeholder={t('What went well, what to change next time…')} onInput={(e) => setNote(e.currentTarget.value)} />
+          <textarea class="input" rows={3} maxLength={20_000} value={note} placeholder={t('What went well, what to change next time…')} onInput={(e) => onChange({ note: e.currentTarget.value })} />
         </label>
 
         {fromPlan && plan && (

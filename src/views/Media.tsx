@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
-import { navigateAfterSheet } from '../lib/router';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { usePref } from '../lib/prefs';
+import { keepOnLeave, kept, navigateAfterSheet } from '../lib/router';
 import { connectSpotify } from '../lib/spotify';
 import { blankSong, findSong, getSongs, saveSongs, toast, useBooks, useSongs, type Music } from '../lib/store';
 import { BookSheet } from '../components/books';
 import { feltWorlds } from '../components/cloud';
 import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
+import { SearchField } from '../components/SearchField';
 import { Sky } from '../components/Sky';
 import { DayPicker, useDayPick } from '../components/SongOfDay';
 import { SpotifySheet } from '../components/SpotifySheet';
 import { BooksTab, bookSummary } from './Books';
-import { MusicTab, musicSummary } from './Music';
+import { MusicTab, musicSummary, type MusicPlace } from './Music';
 import { t } from '../lib/i18n';
 import '../styles/media.css';
 
@@ -40,12 +42,20 @@ export function Media({ query }: { query: URLSearchParams }) {
   const asked = query.get('tab');
   const [tab, setTabState] = useState<Tab>(asked === 'music' || asked === 'books' ? asked : lastTab);
   const [adding, setAdding] = useState<Tab | null>(null);
-  const [q, setQ] = useState('');
+  // back from a book or a song: the same search, the same period, as far down the list
+  const [was] = useState(() => kept<{ q: string; music: MusicPlace }>('media'));
+  const [q, setQ] = useState(was.q ?? '');
+  const music = useRef<MusicPlace>(was.music ?? {});
+  const now = useRef(q);
+  now.current = q;
+  useEffect(() => keepOnLeave(() => ({ media: { q: now.current, music: music.current } })), []);
+  const [, setShelf] = usePref<string>('books-shelf', 'all');
+  const [, setKind] = usePref<string>('music-kind', 'all');
   const picker = useDayPick();
 
   const setTab = (t: Tab) => {
     setTabState(t);
-    setQ('');
+    music.current = {};
     history.replaceState({ ...history.state, mmMediaTab: t }, '');
   };
 
@@ -79,6 +89,18 @@ export function Media({ query }: { query: URLSearchParams }) {
   const worlds = useMemo(() => (isBooks ? feltWorlds(books, QUIET.books) : feltWorlds(songs, QUIET.music)), [isBooks, books, songs]);
   const summary = useMemo(() => (isBooks ? bookSummary(books) : musicSummary(songs)), [isBooks, books, songs]);
   const has = isBooks ? books.length > 0 : songs.length > 0;
+  // nothing here matches: what the search finds on the other tab, which opens there showing everything
+  const elsewhere = useMemo(() => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return 0;
+    const hit = (s: string) => words.every((w) => s.toLowerCase().includes(w));
+    return isBooks ? songs.filter((s) => hit(`${s.music.title} ${s.music.sub ?? ''}`)).length : books.filter((b) => hit(`${b.title} ${b.authors}`)).length;
+  }, [q, isBooks, books, songs]);
+  const other = elsewhere > 0 && (
+    <button class="btn btn-quiet" onClick={() => { (isBooks ? setKind : setShelf)('all'); setTab(isBooks ? 'music' : 'books'); }}>
+      {isBooks ? t('{n} in Music', { n: elsewhere }) : t('{n} in Books', { n: elsewhere })}
+    </button>
+  );
   const search = isBooks ? t('Search your books') : t('Search your music');
 
   return (
@@ -103,16 +125,11 @@ export function Media({ query }: { query: URLSearchParams }) {
             <button role="tab" aria-selected={isBooks} onClick={() => setTab('books')}><Icon name="books" size={16} /> {t('Books')}</button>
           </div>
 
-          {has && (
-            <label class="search">
-              <Icon name="search" size={18} />
-              <input type="search" placeholder={search} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={search} />
-            </label>
-          )}
+          {has && <SearchField value={q} onInput={setQ} label={search} />}
         </div>
       </div>
 
-      {isBooks ? <BooksTab q={q} onClearSearch={() => setQ('')} onAdd={() => setAdding('books')} /> : <MusicTab q={q} onClearSearch={() => setQ('')} onAdd={() => setAdding('music')} picker={picker} />}
+      {isBooks ? <BooksTab q={q} other={other} onClearSearch={() => setQ('')} onAdd={() => setAdding('books')} /> : <MusicTab q={q} place={music} other={other} onClearSearch={() => setQ('')} onAdd={() => setAdding('music')} picker={picker} />}
 
       <DayPicker songs={songs} picker={picker} />
       <BookSheet open={adding === 'books'} onClose={() => setAdding(null)} onPick={(b) => { setAdding(null); navigateAfterSheet('book/' + b.id); }} />

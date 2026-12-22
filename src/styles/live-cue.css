@@ -1,0 +1,25 @@
+/* The way back to a workout left going (components/workout/LiveCue.tsx). On a phone it sits beside the +, in the space
+   left of it and under where toasts come up; on a wide screen in the corner. */
+
+.live-cue.glass {
+  position: fixed; z-index: 40; left: 12px; bottom: calc(max(var(--safe-b), 8px) + 18px); max-width: calc(50% - 32px - 20px);
+  display: inline-flex; align-items: center; gap: 6px; height: var(--h-m); padding: 0 14px 0 12px; border-radius: var(--r-pill);
+  background: var(--glass-fill-strong); color: var(--ink); font-size: var(--text-m); white-space: nowrap;
+  animation: toast-in var(--dur-4) var(--spring); transition: scale var(--dur-3) var(--spring), translate var(--dur-3) var(--ease-emph);
+}
+.live-cue > svg { flex: none; color: var(--emo-hope-interest); }
+.live-cue > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.live-cue-what { display: none; color: var(--ink-2); font-weight: var(--w-medium); }
+.live-cue:active { scale: 0.98; }
+
+/* the pages with no + have their toasts at the very bottom, and less room under their last line */
+:root:has(.toast) .app:is(.route-person, .route-book, .route-song, .route-repo, .route-settings) ~ .live-cue { translate: 0 -62px; }
+.app:is(.route-person, .route-book, .route-song, .route-repo, .route-settings):has(~ .live-cue) { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 28px); }
+
+@media (min-width: 1024px) {
+  .live-cue.glass { left: auto; right: 22px; bottom: 22px; max-width: none; }
+  .live-cue-what { display: inline; }
+  :root:has(.toast) .app.app ~ .live-cue { translate: none; }
+}
+@media (hover: hover) { .live-cue:hover .live-cue-what { color: var(--ink); } }
+@media (prefers-reduced-motion: reduce) { .live-cue.glass { animation: none; transition: none; } }

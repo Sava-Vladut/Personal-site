@@ -152,7 +152,7 @@ export function WheelEditor({ open, onClose }: { open: boolean; onClose: () => v
         </div>
         <div class="we-foot">
           <button class="btn btn-quiet" onClick={addGroup}><Icon name="folder-plus" size={18} /> {t('New group')}</button>
-          <button class="btn btn-quiet" disabled={isDefault(layout)} onClick={() => { saveLayout(defaultLayout()); toast(t('The wheel is back to how it came')); }}>
+          <button class="btn btn-quiet" disabled={isDefault(layout)} onClick={() => { const was = layout; saveLayout(defaultLayout()); toast(t('The wheel is back to how it came'), { label: t('Undo'), run: () => saveLayout(was) }); }}>
             <Icon name="restore" size={18} /> {t('Reset')}
           </button>
         </div>

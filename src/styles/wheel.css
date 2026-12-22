@@ -282,6 +282,8 @@
 .we-input:focus { outline: none; border-color: var(--ink); background: var(--surface); }
 .we-tools { display: flex; align-items: center; flex: none; }
 .we-tools .icon-btn { width: var(--h-s); height: var(--h-s); }
+/* hiding stands a little apart from moving */
+.we-tools .icon-btn[aria-pressed] { margin-left: 8px; }
 .we-tools .icon-btn:disabled { opacity: 0.25; pointer-events: none; }
 .we-tools .icon-btn[aria-pressed='true'] { background: none; }
 .we-tools .icon-btn[aria-pressed='false'] { color: var(--ink-3); }
@@ -293,6 +295,20 @@
 .we-foot .btn { display: inline-flex; align-items: center; gap: 6px; }
 .we-note { text-align: center; margin: 12px 0 4px; }
 @media (max-width: 380px) { .we-row.inner { padding-left: 18px; } .we-tools .icon-btn, .we-move { width: 30px; } }
+/* fingers: 44px each, and the buttons drop under the name when a narrow row can't hold both */
+@media (pointer: coarse) {
+  .we-row { flex-wrap: wrap; row-gap: 0; }
+  .we-row.inner { position: relative; padding-left: 40px; }
+  .we-row.inner::before { position: absolute; left: 28px; top: 0; bottom: 0; margin: 0; }
+  .we-name { flex-basis: 96px; }
+  .we-tools { margin-left: auto; }
+  .we-tools .icon-btn, .we-move { width: var(--h-m); height: var(--h-m); }
+  button.we-icon, .we-dot { position: relative; }
+  button.we-icon::before { content: ''; position: absolute; inset: -5px; }
+  .we-dot { margin: 0 11px; }
+  .we-dot::before { content: ''; position: absolute; inset: -11px; }
+  .we-input { padding-block: 9px; margin-block: -9px; }
+}
 
 /* ---------- the countdown's button next to the wheel (lib/countdown.ts): a little ring that fills as the days go ---------- */
 

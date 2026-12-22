@@ -11,6 +11,29 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.225.0',
+    date: '2026-12-22',
+    changes: [
+      'Find anything: one search across pages, people, books, music, repos, notes and Learn. Press Ctrl/⌘ K, use the sidebar, or tap the magnifier on the wheel.',
+      'Keyboard: / searches the page you’re on, N starts a note, arrows move along tabs and ? lists them all.',
+      'Every search looks and works the same, with a ✕ to clear it, and going back keeps your search and your place in Media, Repos, People, Learn and Exercises.',
+      'Pages with a back arrow now show the wheel too, so you can go from one to another directly.',
+      'Buttons, chips and rows are easier to hit on a phone, and all answer a tap the same way.',
+      'Things that fail to load say so and offer “Try again”; searches that find nothing offer “Clear search”.',
+      'Journal: search shows how many entries match, the words it found and filters; a note that couldn’t be saved says so until it is; pin, highlight or duplicate from an open note; On this day steps through every year.',
+      'More can be undone: songs, places and covers taken off a note, reminders put away, a replaced exercise, a discarded workout.',
+      'Workouts: correct the sets of a finished workout, fix or delete a weigh-in, an optional sound when the rest is over, and a way back to a workout in progress from other pages.',
+      'Closing the finish sheet no longer loses your workout note, and closing a music period no longer loses what you typed.',
+      'Fixed: the push-up counter and People pages could break each other’s layout, and so could Mind traps and the workout stats.',
+      'Insights: tabs fit on a phone, days open from Mood over time and the Calendar, and the full-screen map keeps your range.',
+      'Check in: your recent feelings are one tap away, and a half-made check-in waits for you if you leave the page.',
+      'Media: update your page from Reading now, see a song’s periods, search both tabs. Repos can be sorted.',
+      'Twitch pages: go between a channel’s stats and watching it, with shared suggestions and who’s live. Back closes what’s open over a stream first.',
+      'Settings: jump to a section from the top, and reminders open the right one.',
+      'Browser tabs show the page’s name, and Undo waits while you point at it.',
+    ],
+  },
+  {
     version: '1.224.1',
     date: '2026-12-09',
     changes: [

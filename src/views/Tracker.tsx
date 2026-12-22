@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { EMOTION, FEELINGS, shortName } from '../data/emotions';
 import { keyOf, todayKey } from '../lib/dates';
-import { navigate } from '../lib/router';
+import { goBack, navigate } from '../lib/router';
 import { blankEntry, deleteEntry, getPeople, saveEntry, toast, useEntries, useSettings, type Music } from '../lib/store';
 import { nowPlaying } from '../lib/spotify';
 import { streaks } from '../lib/stats';
@@ -24,6 +24,14 @@ const localInput = (ms: number) => {
   return d.toISOString().slice(0, 16);
 };
 
+/** A check-in left half made, for when you come back to it: its words and people stay, the feeling for half an hour. */
+interface Draft { picked: string | null; intensity: number; note: string; when: string | null; people: string[]; at: number }
+let draft: Draft | null = null;
+const FRESH = 30 * 60_000;
+
+/** The feelings named last in check-ins, the newest first. */
+const RECENT = 5;
+
 export function Tracker({ query }: { query: URLSearchParams }) {
   const entries = useEntries();
   const { picker } = useSettings();
@@ -31,19 +39,27 @@ export function Tracker({ query }: { query: URLSearchParams }) {
     const world = query.get('world');
     return world && EMOTION[world]?.depth === 0 ? world : null;
   });
-  const [picked, setPicked] = useState<string | null>(null);
-  const [intensity, setIntensity] = useState(3);
-  const [note, setNote] = useState('');
-  const [when, setWhen] = useState<string | null>(null);
+  const [left] = useState(() => draft);
+  // coming for a world (from the dex) is a new feeling, so the one left isn't picked again
+  const again = !core && left && Date.now() - left.at < FRESH ? left : null;
+  const [picked, setPicked] = useState<string | null>(again?.picked ?? null);
+  const [intensity, setIntensity] = useState(again?.intensity ?? 3);
+  const [note, setNote] = useState(left?.note ?? '');
+  const [when, setWhen] = useState<string | null>(again?.when ?? null);
   // Checking in from a person's page tags them from the start.
   const tagged = () => { const pid = query.get('person'); return pid && getPeople().some((p) => p.id === pid) ? [pid] : []; };
-  const [people, setPeople] = useState<string[]>(tagged);
+  const [people, setPeople] = useState<string[]>(() => [...new Set([...(again || left?.note.trim() ? left!.people : []), ...tagged()])]);
   const [picking, setPicking] = useState(false);
   // what's playing on Spotify as you check in: it goes with the check-in unless you take it off
   const [song, setSong] = useState<Music | null>(null);
   const [saving, setSaving] = useState(false);
   const status = useStatus();
   const submitting = useRef(false);
+
+  // what's on the card as the page is left; nothing once it's logged, or when all there is came with the link
+  const now = useRef<Omit<Draft, 'at'> | null>(null);
+  now.current = picked || note.trim() ? { picked, intensity, note, when, people } : null;
+  useEffect(() => () => void (draft = now.current && { ...now.current, at: Date.now() }), []);
 
   const named = useMemo(() => new Set(entries.flatMap((e) => e.emotions).filter((id) => EMOTION[id]?.depth === 2)), [entries]);
   const today = todayKey();
@@ -60,6 +76,14 @@ export function Tracker({ query }: { query: URLSearchParams }) {
       for (const id of ids) out[id] = (out[id] ?? 0) + 1;
     }
     return out;
+  }, [entries]);
+  const recent = useMemo(() => {
+    const out = new Set<string>();
+    for (const e of entries) {
+      if (e.kind === 'checkin' && EMOTION[e.emotions[0]]) out.add(e.emotions[0]);
+      if (out.size === RECENT) break;
+    }
+    return [...out];
   }, [entries]);
   const streak = useMemo(() => streaks(entries).current, [entries]);
 
@@ -108,6 +132,11 @@ export function Tracker({ query }: { query: URLSearchParams }) {
       run: () => deleteEntry(e.id),
     });
     reset();
+    // checked in from someone's page (or the list they were on): back to them
+    if (tagged().length) {
+      now.current = null; // the page goes before it's drawn empty
+      return goBack('person/' + tagged()[0]);
+    }
     scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -167,7 +196,10 @@ export function Tracker({ query }: { query: URLSearchParams }) {
                   <Icon name="clock" size={16} /> {t('Now')} <Icon name="chevron-down" size={14} />
                 </button>
               ) : (
-                <input class="input input-s confirm-when fade-arrive-soft" type="datetime-local" value={when} max={localInput(Date.now())} onInput={(e) => setWhen(e.currentTarget.value)} aria-label={t('When')} />
+                <span class="row fade-arrive-soft">
+                  <input class="input input-s confirm-when" type="datetime-local" value={when} max={localInput(Date.now())} onInput={(e) => setWhen(e.currentTarget.value)} aria-label={t('When')} />
+                  <button class="icon-btn small" onClick={() => setWhen(null)} aria-label={t('Back to now')} title={t('Back to now')}><Icon name="x" size={16} /></button>
+                </span>
               )}
             </div>
           </div>
@@ -175,13 +207,19 @@ export function Tracker({ query }: { query: URLSearchParams }) {
           <button class="btn btn-primary block confirm-log" onClick={log} disabled={saving}>{saving ? t('Saving…') : t('Log feeling')}</button>
         </div>
       ) : picker === 'wheel' ? (
-        <EmotionWheel focus={core} onFocus={setCore} onPick={setPicked} counts={counts} />
+        <>
+          <Recent ids={recent} onPick={setPicked} />
+          <EmotionWheel focus={core} onFocus={setCore} onPick={setPicked} counts={counts} />
+        </>
       ) : core ? (
         <div class="card pad-s">
           <WorldDetail core={core} onBack={() => setCore(null)} onPick={setPicked} />
         </div>
       ) : (
-        <WorldGrid onSelect={setCore} />
+        <>
+          <Recent ids={recent} onPick={setPicked} />
+          <WorldGrid onSelect={setCore} />
+        </>
       )}
       </div>
 
@@ -212,6 +250,23 @@ export function Tracker({ query }: { query: URLSearchParams }) {
         <div class="meter" aria-hidden="true"><i style={{ width: `${(named.size / FEELINGS.length) * 100}%` }} /></div>
         <Icon name="chevron-right" />
       </button>
+    </div>
+  );
+}
+
+/** What you felt lately, one tap from the card: a feeling that keeps coming back shouldn't be looked up again. */
+function Recent({ ids, onPick }: { ids: string[]; onPick: (id: string) => void }) {
+  if (!ids.length) return null;
+  return (
+    <div class="track-recent">
+      <h2 class="eyebrow">{t('Recent')}</h2>
+      <div class="chips scroll-x">
+        {ids.map((id) => (
+          <button key={id} class="chip" onClick={() => onPick(id)}>
+            <Sprite core={EMOTION[id].core} size={14} /> {EMOTION[id].depth === 0 ? shortName(id) : EMOTION[id].name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

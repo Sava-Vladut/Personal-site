@@ -31,10 +31,6 @@
 @media (hover: hover) { .tw-col:hover .tw-guide { opacity: 1; } }
 
 .tw-list { padding: 16px 16px 10px; scroll-margin-top: calc(var(--safe-t) + 12px); }
-.tw-list .chart-title::before {
-  content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
-}
 .tw-list ul { list-style: none; margin: 10px 0 0; padding: 0; }
 /* a long list (the rest of the games, more streams) still lands within ~0.4s */
 .tw-list li { animation: rise-in var(--dur-3) var(--ease-emph) calc(0.08s + min(var(--k, 0), 12) * 25ms) backwards; }
@@ -57,7 +53,7 @@
 .tw-spark { width: 64px; height: 22px; }
 .tw-spark path { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; opacity: 0.85; }
 
-.tw-event { display: flex; align-items: center; gap: 11px; padding: 9px 0; }
+.tw-event { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .tw-ev-ico {
   flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-s);
   background: color-mix(in oklab, var(--accent) 14%, var(--surface-2)); color: color-mix(in oklab, var(--accent) 72%, var(--ink));

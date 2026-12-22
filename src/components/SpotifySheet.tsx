@@ -7,8 +7,10 @@ import type { Music } from '../lib/store';
 import { ConnectSetup } from './ConnectSetup';
 import { Icon } from './icons';
 import { isTape, MusicEmbed, MusicThing, musicSub } from './music';
+import { LoadError } from './LoadError';
+import { SearchField } from './SearchField';
 import { Sheet } from './Sheet';
-import { rich, t } from '../lib/i18n';
+import { count, rich, t } from '../lib/i18n';
 
 type Tab = 'now' | 'search' | 'playlists';
 const isLink = (q: string) => /^\s*(https?:\/\/|spotify:|(open\.)?spotify\.(com|link|app\.link)\/)/i.test(q);
@@ -72,7 +74,7 @@ export function SpotifySheet({ open, onClose, onAdd, onConnect, addLabel = (n) =
       footer={
         selected.length ? (
           <>
-            <span class="foot-note">{selected.length} selected</span>
+            <span class="foot-note">{t('{n} selected', { n: selected.length })}</span>
             <button class="btn btn-primary" onClick={() => add(selected)}>{addLabel(selected.length)}</button>
           </>
         ) : undefined
@@ -85,7 +87,7 @@ export function SpotifySheet({ open, onClose, onAdd, onConnect, addLabel = (n) =
       </div>
       {status?.error && <p class="error fade-arrive-soft">{status.error}</p>}
       {!status ? (
-        <p class="hint fade-arrive-soft">{t('Checking Spotify…')}</p>
+        <p class="hint loading-note">{t('Checking Spotify…')}</p>
       ) : gate ? (
         <>
           {gate}
@@ -125,9 +127,11 @@ function usePaged<T>() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const req = useRef(0);
+  const again = useRef(() => {}); // asks once more for what failed
   useEffect(() => () => { req.current++; }, []);
   const load = async (fetchPage: (offset?: number) => Promise<{ items: T[]; next?: number }>, more = false) => {
     const n = ++req.current;
+    again.current = () => void load(fetchPage, more);
     setBusy(true);
     setError('');
     if (!more) {
@@ -152,7 +156,7 @@ function usePaged<T>() {
     setError('');
   };
   const cancel = () => { req.current++; };
-  return { items, next, busy, error, load, reset, cancel };
+  return { items, next, busy, error, load, reset, cancel, retry: () => again.current() };
 }
 
 function SearchTab({ row }: { row: (m: Music) => preact.JSX.Element }) {
@@ -172,14 +176,11 @@ function SearchTab({ row }: { row: (m: Music) => preact.JSX.Element }) {
 
   return (
     <div class="stack">
-      <label class="search">
-        <Icon name="search" size={18} />
-        <input type="search" autoFocus placeholder={t('Songs, artists, or paste a link')} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={t('Search Spotify')} />
-      </label>
+      <SearchField value={q} onInput={setQ} label={t('Search Spotify')} placeholder={t('Songs, artists, or paste a link')} autoFocus />
       <div class="tracks fade-rows">{res.items.map(row)}</div>
       {res.busy && <p class="hint center fade-arrive-soft">{t('Searching…')}</p>}
-      {res.error && <p class="error fade-arrive-soft">{res.error}</p>}
-      {!res.busy && res.next !== undefined && <button class="btn btn-quiet block fade-arrive-soft" onClick={() => res.load(fetchPage, true)}>{t('More results')}</button>}
+      {res.error && <LoadError text={res.error} onRetry={res.retry} />}
+      {!res.busy && !res.error && res.next !== undefined && <button class="btn btn-quiet block fade-arrive-soft" onClick={() => res.load(fetchPage, true)}>{t('More results')}</button>}
       {!res.busy && !res.error && q.trim() && !res.items.length && <p class="hint center fade-arrive-soft">{t('No songs found.')}</p>}
       {res.items.length === 1 && isLink(q) && res.items[0].kind !== 'track' && <div class="fade-arrive-soft"><MusicEmbed m={res.items[0]} /></div>}
       {!q.trim() && <p class="hint center fade-arrive-soft">{t('Find the song that goes with this moment.')}</p>}
@@ -235,8 +236,8 @@ function NowTab({ row, active, onConnect }: { row: (m: Music) => preact.JSX.Elem
       ) : now ? (
         <p class="hint fade-arrive">{t('Nothing playing right now. Play something in Spotify and it’ll show up here.')}</p>
       ) : null}
-      {!now && busy && <p class="hint center fade-arrive-soft">{t('Loading…')}</p>}
-      {error && <p class="error fade-arrive-soft">{error}</p>}
+      {!now && busy && <p class="hint center loading-note">{t('Loading…')}</p>}
+      {error && <LoadError text={error} onRetry={refresh} />}
       {!!now?.recent.length && (
         <>
           <span class="section-label fade-arrive-soft">{t('Recently played')}</span>
@@ -298,9 +299,9 @@ function PlaylistsTab({ row, onAddAll }: { row: (m: Music) => preact.JSX.Element
         )}
         {all?.error && <p class="error fade-arrive-soft">{all.error}</p>}
         <div class="tracks fade-rows">{songs.items.map(row)}</div>
-        {songs.busy && <p class="hint center fade-arrive-soft">{t('Loading…')}</p>}
-        {songs.error && <p class="error fade-arrive-soft">{songs.error}</p>}
-        {!songs.busy && songs.next !== undefined && <button class="btn btn-quiet block fade-arrive-soft" onClick={() => songs.load((o) => listPlaylistItems(open.id, o), true)}>{t('Load more')}</button>}
+        {songs.busy && <p class="hint center loading-note">{t('Loading…')}</p>}
+        {songs.error && <LoadError text={songs.error} onRetry={songs.retry} />}
+        {!songs.busy && !songs.error && songs.next !== undefined && <button class="btn btn-quiet block fade-arrive-soft" onClick={() => songs.load((o) => listPlaylistItems(open.id, o), true)}>{t('Load more')}</button>}
         {!songs.busy && !songs.error && !songs.items.length && <p class="hint center fade-arrive-soft">{t('This playlist is empty.')}</p>}
       </div>
     );
@@ -312,13 +313,13 @@ function PlaylistsTab({ row, onAddAll }: { row: (m: Music) => preact.JSX.Element
           <button class="board" onClick={() => setOpen(p)}>
             <span class="board-cover">{p.cover ? <img src={p.cover} alt="" loading="lazy" referrerpolicy="no-referrer" /> : <Icon name="playlist" size={22} />}</span>
             <span class="board-name">{p.name}</span>
-            <span class="board-count">{p.count} {p.count === 1 ? 'song' : 'songs'}</span>
+            <span class="board-count">{count(p.count, 'song', 'songs')}</span>
           </button>
         ))}
       </div>
-      {lists.busy && <p class="hint center fade-arrive-soft">{t('Loading…')}</p>}
-      {lists.error && <p class="error fade-arrive-soft">{lists.error}</p>}
-      {!lists.busy && lists.next !== undefined && <button class="btn btn-quiet block fade-arrive-soft" onClick={() => lists.load(listPlaylists, true)}>{t('Load more')}</button>}
+      {lists.busy && <p class="hint center loading-note">{t('Loading…')}</p>}
+      {lists.error && <LoadError text={lists.error} onRetry={lists.retry} />}
+      {!lists.busy && !lists.error && lists.next !== undefined && <button class="btn btn-quiet block fade-arrive-soft" onClick={() => lists.load(listPlaylists, true)}>{t('Load more')}</button>}
       {!lists.busy && !lists.error && !lists.items.length && lists.next === undefined && (
         <p class="hint center fade-arrive-soft">{t('No playlists of your own yet. Spotify only lets apps open playlists you made or collaborate on.')}</p>
       )}

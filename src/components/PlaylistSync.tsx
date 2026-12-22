@@ -5,6 +5,7 @@ import { linkPlaylist, syncedPlaylists, syncPlaylists, unlinkPlaylist, useSynced
 import { toast, useSongs } from '../lib/store';
 import { addedLabel } from './periods';
 import { Icon } from './icons';
+import { LoadError } from './LoadError';
 import { Sheet } from './Sheet';
 import { count, t } from '../lib/i18n';
 
@@ -44,6 +45,7 @@ export function SyncSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [lists, setLists] = useState<Playlist[] | null>(null);
   const [error, setError] = useState<{ message: string; status?: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -57,7 +59,7 @@ export function SyncSheet({ open, onClose }: { open: boolean; onClose: () => voi
       }
       setLists(out);
     })().catch((e) => setError(e));
-  }, [open]);
+  }, [open, again]);
 
   const toggle = async (p: Playlist) => {
     if (busy) return;
@@ -86,9 +88,9 @@ export function SyncSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <p>{t('Log in with Spotify to sync your playlists.')}</p>
             <button class="btn btn-primary" onClick={() => connectSpotify('#/media?tab=music')}><Icon name="brand-spotify" size={18} /> {t('Connect Spotify')}</button>
           </div>
-        ) : <p class="error">{error.message}</p>
+        ) : <LoadError text={error.message} onRetry={() => setAgain((n) => n + 1)} />
       ) : !lists ? (
-        <p class="hint center">{t('Loading…')}</p>
+        <p class="hint center loading-note">{t('Loading…')}</p>
       ) : !lists.length ? (
         <p class="hint center">{t('No playlists of your own yet. Spotify only lets apps open playlists you made or collaborate on.')}</p>
       ) : (
@@ -103,7 +105,7 @@ export function SyncSheet({ open, onClose }: { open: boolean; onClose: () => voi
                   <span class="track-sub">{count(p.count, 'song', 'songs')}</span>
                 </span>
                 <span class={`sync-state${on ? ' is-on' : ''}`}>
-                  {busy === p.id ? <Icon name="loader-2" size={16} class="spin" /> : on ? <><Icon name="check" size={16} stroke={2.25} /> {t('Synced')}</> : t('Sync')}
+                  {busy === p.id ? <Icon name="loader-2" size={16} class="mx-spin" /> : on ? <><Icon name="check" size={16} stroke={2.25} /> {t('Synced')}</> : t('Sync')}
                 </span>
               </button>
             );

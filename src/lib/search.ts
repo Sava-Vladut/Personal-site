@@ -3,6 +3,7 @@ import { EMOTION } from '../data/emotions';
 import { pictureWords, plainText } from './body';
 import { commentWords } from './comments';
 import { dropTags } from './inline';
+import { stripMarkdown } from './markdown';
 import type { Entry } from './store';
 
 /** The id part of a tag or link (`note:<id>|`), which search shouldn't match. */
@@ -18,6 +19,33 @@ export function haystack(e: Entry) {
     searchText.set(e, s);
   }
   return s;
+}
+
+/** The words of a search: every one must be in a note. */
+export const wordsOf = (q: string) => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+/** Finds a search's words, to mark them where they show (the longest first, so "sunday" isn't marked as "sun"); null for no search. */
+export function finderOf(q: string): RegExp | null {
+  const words = wordsOf(q).sort((a, b) => b.length - a.length);
+  return words.length ? new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'i') : null;
+}
+
+const plainOf = new WeakMap<Entry, string>();
+/** How much of the note shows before the word found, and in all. */
+const BEFORE = 60, AROUND = 240;
+/** The part of a note's words a search found, cut at whole words; '' when its words don't have it (its title, a feeling or a person does). */
+export function foundIn(e: Entry, find: RegExp) {
+  let text = plainOf.get(e);
+  if (text === undefined) plainOf.set(e, (text = stripMarkdown(plainText(e.text)).replace(/\n\s*\n+/g, '\n').trim()));
+  const at = text.search(find);
+  if (at < 0) return '';
+  let from = Math.max(0, at - BEFORE);
+  if (from) from += Math.max(0, text.slice(from, at).search(/\s/) + 1);
+  let to = Math.min(text.length, from + AROUND);
+  const gap = to < text.length ? text.slice(from, to).search(/\s\S*$/) : -1;
+  if (from + gap > at) to = from + gap;
+  // (on one line: short lines before it would push it out of the card)
+  return `${from ? '…' : ''}${text.slice(from, to).trim().replace(/\n/g, ' ')}${to < text.length ? '…' : ''}`;
 }
 
 /** How long one go at reading notes ahead may hold the page, in ms: well under a frame, so typing and the search bar's

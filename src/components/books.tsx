@@ -4,8 +4,10 @@ import { byline, progressOf, searchBooks, STATUS_LABEL, type FoundBook } from '.
 import { hashOf, isLight, useColor } from '../lib/colors';
 import { todayKey } from '../lib/dates';
 import { navigate } from '../lib/router';
-import { blankBook, getBooks, saveBook, useBooks, type Book, type BookStatus } from '../lib/store';
+import { blankBook, getBooks, saveBook, toast, useBooks, type Book, type BookStatus } from '../lib/store';
 import { Icon } from './icons';
+import { LoadError } from './LoadError';
+import { SearchField } from './SearchField';
 import { Sheet } from './Sheet';
 import '../styles/objects.css';
 import { count, t } from '../lib/i18n';
@@ -109,6 +111,82 @@ export function BookSpine({ b, k = 0 }: { b: Book; k?: number }) {
   );
 }
 
+/** What moving a book to a shelf changes: the dates you'd otherwise fill in yourself, started when you begin and finished when you're done. */
+export function shelfPatch(b: Book, s: BookStatus): Partial<Book> {
+  const today = todayKey();
+  const patch: Partial<Book> = { status: s };
+  if (s === 'reading' && !b.started) patch.started = today;
+  if (s === 'reading') patch.finished = null;
+  if ((s === 'read' || s === 'dnf') && !b.finished) patch.finished = today;
+  if (s === 'read' && b.pages) patch.page = b.pages;
+  if (s === 'want') Object.assign(patch, { started: null, finished: null, page: null });
+  return patch;
+}
+
+const pageNum = (v: string) => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 100_000) : null;
+};
+
+/** How far in you are, from the list of what you're reading: the page you're on, or that you've finished it. */
+export function PageSheet({ b, onClose }: { b: Book | null; onClose: () => void }) {
+  // the sheet slides away showing the book it had
+  const last = useRef(b);
+  if (b) last.current = b;
+  const book = last.current;
+  const [page, setPage] = useState('');
+  const [pages, setPages] = useState('');
+  useEffect(() => {
+    if (!b) return;
+    setPage(b.page ? String(b.page) : '');
+    setPages(b.pages ? String(b.pages) : '');
+  }, [b?.id]);
+
+  const keep = async (patch: Partial<Book>, done: (before: Book) => void) => {
+    // the book as it is now: it may have changed since the sheet opened (another tab, a sync)
+    const now = book && getBooks().find((x) => x.id === book.id);
+    if (!now) return onClose();
+    try {
+      await saveBook({ ...now, ...patch });
+      onClose();
+      done(now);
+    } catch {
+      toast(t('Couldn’t save this book. Try again.'));
+    }
+  };
+  const save = (e: Event) => {
+    e.preventDefault();
+    void keep({ page: pageNum(page), pages: pageNum(pages) }, () => {});
+  };
+  const finish = () => book && keep({ ...shelfPatch({ ...book, pages: pageNum(pages) }, 'read'), pages: pageNum(pages) }, (before) =>
+    toast(before.title.trim() ? t('Finished {title}!', { title: before.title.trim() }) : t('Finished it!'), { label: t('Undo'), run: () => saveBook(before) }));
+
+  return (
+    <Sheet
+      open={!!b}
+      onClose={onClose}
+      title={book?.title.trim() || t('Untitled')}
+      footer={
+        <>
+          <button class="btn btn-quiet" type="button" onClick={finish}><Icon name="check" size={18} /> {t('Finished')}</button>
+          <button class="btn btn-primary grow" type="submit" form="page-form">{t('Save')}</button>
+        </>
+      }
+    >
+      <form id="page-form" class="page-form" onSubmit={save}>
+        <label>
+          <span class="field-label">{t('Current page')}</span>
+          <input class="input" type="number" inputMode="numeric" min={0} autofocus value={page} onInput={(e) => setPage(e.currentTarget.value)} />
+        </label>
+        <label>
+          <span class="field-label">{t('Pages')}</span>
+          <input class="input" type="number" inputMode="numeric" min={1} value={pages} onInput={(e) => setPages(e.currentTarget.value)} />
+        </label>
+      </form>
+    </Sheet>
+  );
+}
+
 const sameWork = (b: Book, f: FoundBook) => b.olid === f.olid || (b.title.trim().toLowerCase() === f.title.toLowerCase() && b.authors === f.authors);
 
 /**
@@ -187,10 +265,7 @@ export function BookSheet({ open, onClose, onPick, title = t('Add a book'), stat
 
   return (
     <Sheet open={open} onClose={close} title={title} tall>
-      <label class="search">
-        <Icon name="search" size={18} />
-        <input type="search" autoFocus placeholder={t('Title, author or ISBN')} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={t('Find a book')} />
-      </label>
+      <SearchField value={q} onInput={setQ} label={t('Find a book')} placeholder={t('Title, author or ISBN')} autoFocus />
       {mine.length > 0 && (
         <>
           <div class="section-label book-sheet-label fade-arrive-soft">{words.length ? t('On your shelf') : t('Recent on your shelf')}</div>
@@ -216,8 +291,8 @@ export function BookSheet({ open, onClose, onPick, title = t('Add a book'), stat
             })}
           </div>
           {busy && <p class="hint center fade-arrive-soft">{t('Searching…')}</p>}
-          {error && <p class="error fade-arrive-soft">{error}</p>}
-          {!busy && more && <button class="btn btn-quiet block fade-arrive-soft" onClick={() => load(page + 1)}>{t('More results')}</button>}
+          {error && <LoadError text={error} onRetry={() => load(found.length ? page + 1 : 1)} />}
+          {!busy && !error && more && <button class="btn btn-quiet block fade-arrive-soft" onClick={() => load(page + 1)}>{t('More results')}</button>}
           {!busy && !error && !found.length && <p class="hint center fade-arrive-soft">{t('Open Library has nothing called that.')}</p>}
           <button class="btn btn-quiet block" onClick={byHand}><Icon name="pencil" size={18} /> {t('Add “{title}” by hand', { title: needle })}</button>
         </>

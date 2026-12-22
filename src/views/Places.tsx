@@ -1,40 +1,48 @@
 import { useMemo, useState } from 'preact/hooks';
 import { EMOTION, coreOf, shortName } from '../data/emotions';
-import { dayLabel, rangeLabel, timeLabel } from '../lib/dates';
+import { addDays, dayLabel, rangeLabel, timeLabel, todayKey } from '../lib/dates';
 import { plainText } from '../lib/body';
 import { previewOf } from '../lib/markdown';
 import { goBack, navigate, navigateAfterSheet } from '../lib/router';
+import { RANGES } from '../lib/stats';
 import { useEntries, useSettings, type Entry } from '../lib/store';
 import { Icon, NoteIcon, Sprite } from '../components/icons';
 import { PlaceMap, type Pin } from '../components/PlaceMap';
 import { Sheet } from '../components/Sheet';
 import { WeatherMark, placeLabel, weatherOf } from '../components/weather';
+import { RangeEmpty } from './stats/parts';
 import { count, t } from '../lib/i18n';
 
-/** Every entry saved with a place, on a map. `?focus=<entry id>` opens it close in on that entry. */
+/** Every entry saved with a place, on a map. `?focus=<entry id>` opens it close in on that entry; `?range=30d` keeps to Stats' range. */
 export function MapView({ query }: { query: URLSearchParams }) {
   const entries = useEntries();
   const { places } = useSettings();
-  const located = useMemo(() => entries.filter((e) => e.place), [entries]);
+  const range = RANGES.find((r) => r[0] === query.get('range') && r[2]);
+  const since = range ? addDays(todayKey(), 1 - range[2]!) : '';
+  const placed = useMemo(() => entries.filter((e) => e.place), [entries]);
+  const located = useMemo(() => (since ? placed.filter((e) => e.date >= since && e.date <= todayKey()) : placed), [placed, since]);
   const pins = useMemo(() => heatPins(located), [located]);
   const focus = located.find((e) => e.id === query.get('focus'))?.place ?? null;
   const [open, setOpen] = useState<string[] | null>(null);
 
   return (
     <div class="map-page">
-      <PlaceMap pins={pins} focus={focus} onOpen={setOpen} remember={focus ? undefined : 'map'} heat />
+      <PlaceMap pins={pins} focus={focus} onOpen={setOpen} remember={focus ? undefined : 'map' + (range?.[0] ?? '')} heat />
       <div class="map-bar">
         <button class="glass glass-btn round" onClick={() => goBack('stats?tab=map')} aria-label={t('Back')}><Icon name="arrow-left" /></button>
         <div class="glass map-title">
           <b>{t('Your map')}</b>
-          <span>{t('{count} with a place', { count: count(located.length, 'entry', 'entries') })}</span>
+          <span>{t('{count} with a place', { count: count(located.length, 'entry', 'entries') })}{range && ` · ${range[1]}`}</span>
         </div>
       </div>
-      {!located.length && (
+      {!located.length && placed.length > 0 && (
+        <div class="map-empty card"><RangeEmpty text={t('No places in this range. Try a longer one.')} onAll={() => navigate('map', true)} /></div>
+      )}
+      {!placed.length && (
         <div class="map-empty card">
           <h2 class="title-s">{t('No places yet')}</h2>
           <p>{places ? t('Entries you write from now on will show up here, where you wrote them.') : t('Turn on Places in Settings, and the entries you write will show up here, where you wrote them.')}</p>
-          {!places && <button class="btn btn-primary" onClick={() => navigate('settings')}>{t('Open Settings')}</button>}
+          {!places && <button class="btn btn-primary" onClick={() => navigate('settings?at=places')}>{t('Open Settings')}</button>}
         </div>
       )}
       <SpotSheet ids={open} located={located} onClose={() => setOpen(null)} />

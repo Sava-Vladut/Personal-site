@@ -93,6 +93,12 @@
 .mini-bars i { width: 3px; border-radius: var(--r-2xs); background: var(--line-2); }
 .mini-bars i.on { background: var(--ink-2); }
 
+/* a phone's "Not saved · Try again", by Back while a save has failed */
+.note-unsaved { gap: 8px; min-width: 0; padding: 0 14px 0 12px; color: var(--danger); text-align: left; line-height: 1.25; }
+.note-unsaved span { display: grid; min-width: 0; white-space: nowrap; }
+.note-unsaved b { font-size: var(--text-m); font-weight: var(--w-bold); }
+.note-unsaved small { font-size: var(--text-s); font-weight: var(--w-medium); color: var(--ink-2); }
+
 /* ---------- the Feelings page ---------- */
 
 .details {
@@ -422,6 +428,12 @@ canvas.sky:not([data-drawn]) { opacity: 0; }
 /* keep the date to whole words, a touch smaller than other titles so it stays on one line on a phone */
 .journal-top .page-title-row > .title { font-size: clamp(24px, 6.6vw, 29px); overflow-wrap: normal; }
 .journal-top .filter-note { margin: 10px 0 0; }
+.journal-top .journal-only { margin-block: 10px 0; }
+/* the chips scroll in the bar's width rather than stretching it */
+.journal-top > .unfold > .unfold-in { min-width: 0; }
+.journal-top .journal-found:empty { display: none; }
+/* what a search found, marked in the cards */
+mark.found { background: color-mix(in oklab, var(--emo-joy) 38%, transparent); color: inherit; border-radius: var(--r-xs); }
 /* what sits on the sky is solid, tinted a touch with it (no blur: these scroll with the page, and a live blur on them
    costs every frame) */
 .journal-top .notices, .journal-top > .card, .journal-top .search {
@@ -478,7 +490,7 @@ canvas.sky:not([data-drawn]) { opacity: 0; }
   animation: fade-in var(--dur-2) ease-out;
 }
 .cm-card.is-current { border-left-color: var(--cm-ink); }
-.cm-card:is(.is-active, .is-draft, :focus-within) { border-color: color-mix(in oklab, var(--cm-ink) 60%, transparent); border-left-color: var(--cm-ink); box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.25); z-index: 1; }
+.cm-card:is(.is-active, .is-draft, :focus-within) { border-color: color-mix(in oklab, var(--cm-ink) 60%, transparent); border-left-color: var(--cm-ink); box-shadow: var(--shadow-2); z-index: 1; }
 .cm-text {
   flex: 1; min-width: 0; min-height: 20px; padding: 1px 0; border: 0; resize: none; overflow: hidden; background: none; color: var(--ink);
   font: var(--w-regular) var(--text-m)/1.4 var(--sans); cursor: text;

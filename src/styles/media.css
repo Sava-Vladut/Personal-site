@@ -21,10 +21,13 @@
 .mx-head .section-title > svg { margin-right: 0; color: var(--ink-3); }
 .mx-count { font-weight: var(--w-medium); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .mx-more {
-  flex: none; display: inline-flex; align-items: center; gap: 4px; height: var(--h-s); padding: 0 8px 0 12px; margin-right: -8px;
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 4px; height: var(--h-s); padding: 0 8px 0 12px; margin-right: -8px;
   border-radius: var(--r-pill); font-size: var(--text-m); font-weight: var(--w-medium); color: var(--ink-3);
   transition: background-color var(--dur-1), color var(--dur-1);
 }
+/* these hit 44px high; what you see stays small */
+:is(.mx-more, .mx-sync-now, .mx-sync.is-off)::before { content: ''; position: absolute; inset: -6px 0; }
+.mx-sync-now::before { inset: -6px; }
 @media (hover: hover) { .mx-more:hover { background: var(--surface-2); color: var(--ink); } }
 
 /* the order chip (.sort-chip) is in app.css: the Learn pages use it too */
@@ -72,6 +75,12 @@
 .mx-reading-list.is-many > .mx-reading { flex: 0 0 min(300px, 84%); scroll-snap-align: start; }
 .mx-reading { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px 14px 14px; text-align: left; }
 @media (hover: hover) { .mx-reading:hover { border-color: var(--line-2); } }
+.mx-reading-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; text-align: left; }
+.mx-reading > .chip { font-variant-numeric: tabular-nums; }
+/* pressing the page button sinks only the button */
+.mx-reading.card:has(> .chip:active) { scale: none; }
+.page-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.page-form label { display: grid; gap: 6px; }
 .mx-reading-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .mx-reading-title {
   font: var(--w-medium) var(--text-l)/1.25 var(--serif); color: var(--ink);
@@ -150,7 +159,7 @@
 .mx-tr.is-picked { background: color-mix(in oklab, var(--accent, var(--emo-hope-interest)) 16%, transparent); }
 .mx-n { justify-self: end; font-size: var(--text-base); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .mx-t { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.mx-cover { flex: none; width: 40px; height: 40px; border-radius: 4px; overflow: hidden; background: var(--surface-2); }
+.mx-cover { flex: none; width: 40px; height: 40px; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-2); }
 .mx-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mx-t-text { min-width: 0; display: grid; gap: 1px; }
 .mx-t-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--w-medium) var(--text-l)/1.3 var(--serif); color: var(--ink); }
@@ -187,15 +196,15 @@
 
 .mx-sync { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: -4px 0 10px; font-size: var(--text-m); color: var(--ink-3); }
 .mx-sync > svg { flex: none; color: #1db954; }
-.mx-sync.is-off { padding: 4px 12px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); font-weight: var(--w-medium); }
+.mx-sync.is-off { position: relative; padding: 4px 12px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); font-weight: var(--w-medium); }
 .mx-sync-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--w-medium); color: var(--ink-2); }
 @media (hover: hover) { .mx-sync-name:hover { color: var(--ink); text-decoration: underline; } }
 .mx-sync-when { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
-.mx-sync-now { margin-left: auto; width: 32px; height: 32px; }
-.mx-sync-now.is-busy svg, .spin { animation: mx-turn 1s linear infinite; }
+.mx-sync-now { position: relative; margin-left: auto; width: 32px; height: 32px; }
+.mx-sync-now.is-busy svg, .mx-spin { animation: mx-turn 1s linear infinite; }
 @keyframes mx-turn { to { rotate: 360deg; } }
 .sync-row { padding-right: 14px; }
-.sync-cover { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 4px; overflow: hidden; background: var(--surface-2); color: var(--ink-3); }
+.sync-cover { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-2); color: var(--ink-3); }
 .sync-cover img { width: 100%; height: 100%; object-fit: cover; }
 .sync-state { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-m); font-weight: var(--w-medium); color: var(--ink-3); }
 .sync-state.is-on { color: var(--ink); }
@@ -247,8 +256,9 @@
 .period-card-text { min-width: 0; display: grid; gap: 1px; }
 .period-card-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--w-bold) var(--text-base)/1.25 var(--serif); }
 .period-card-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-s); color: var(--ink-3); }
+.period-picks { display: flex; flex-wrap: wrap; gap: 8px; }
 .period-covers { flex: none; display: flex; }
-.period-covers > :is(img, i) { display: block; width: 32px; height: 32px; border-radius: 4px; object-fit: cover; background: var(--surface-2); box-shadow: 0 0 0 2px var(--surface); }
+.period-covers > :is(img, i) { display: block; width: 32px; height: 32px; border-radius: var(--r-xs); object-fit: cover; background: var(--surface-2); box-shadow: 0 0 0 2px var(--surface); }
 .period-covers > * + * { margin-left: -14px; }
 
 .mx-period-chip > i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
@@ -276,5 +286,5 @@
 .period-songs-head { margin-top: 6px; align-items: center; }
 .period-songs .track { padding-right: 4px; }
 .period-songs .track-main { text-align: left; }
-.period-song-art { flex: none; width: 36px; height: 36px; border-radius: 4px; overflow: hidden; background: var(--surface-2); }
+.period-song-art { flex: none; width: 36px; height: 36px; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-2); }
 .period-song-art img { width: 100%; height: 100%; object-fit: cover; display: block; }

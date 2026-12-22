@@ -12,7 +12,8 @@ import { PageHead } from '../components/PageHead';
 import { LearnShare, SharedEntry, ShareButton, onSharedLink, type ShareTarget } from '../components/LearnShare';
 import { Sky } from '../components/Sky';
 import { SortChip } from '../components/collection';
-import { Aside, Caption, DetailHead, GroupHead, Ico, LinkRow, Meter, Option, Row, Tally, Today, Verdict, jumpTop, useLocal } from '../components/learn';
+import { SearchField } from '../components/SearchField';
+import { Aside, Caption, DetailHead, GroupHead, Ico, LinkRow, Meter, Option, Row, Tally, Today, Verdict, jumpTop, useKeptSearch, useLocal } from '../components/learn';
 import '../styles/stats.css';
 import '../styles/traps.css';
 
@@ -50,10 +51,10 @@ const SPRUNG_BY = (() => {
 function Gauge({ value, hue, size = 76, draw }: { value: number; hue: string; size?: number; draw?: boolean }) {
   const r = 30, c = 2 * Math.PI * r;
   return (
-    <svg class={`tr-gauge${draw ? ' is-draw' : ''}`} width={size} height={size} viewBox="0 0 76 76" style={{ '--c': `var(--emo-${hue})` }} role="img" aria-label={`${t('Power')} ${value}`}>
-      <circle cx="38" cy="38" r={r} class="tr-gauge-track" />
-      <circle cx="38" cy="38" r={r} class="tr-gauge-fill" transform="rotate(-90 38 38)" style={{ strokeDasharray: `${(c * value) / 100} ${c}` }} />
-      <text x="38" y="38" class="tr-gauge-num" text-anchor="middle" dominant-baseline="central">{value}</text>
+    <svg class={`mt-gauge${draw ? ' is-draw' : ''}`} width={size} height={size} viewBox="0 0 76 76" style={{ '--c': `var(--emo-${hue})` }} role="img" aria-label={`${t('Power')} ${value}`}>
+      <circle cx="38" cy="38" r={r} class="mt-gauge-track" />
+      <circle cx="38" cy="38" r={r} class="mt-gauge-fill" transform="rotate(-90 38 38)" style={{ strokeDasharray: `${(c * value) / 100} ${c}` }} />
+      <text x="38" y="38" class="mt-gauge-num" text-anchor="middle" dominant-baseline="central">{value}</text>
     </svg>
   );
 }
@@ -119,10 +120,10 @@ function PowerMap({ open }: { open: (x: Trap) => void }) {
   const [hot, setHot] = useState<string | null>(null);
   const focus = hot ? BY_ID.get(hot)! : null;
   return (
-    <div class="tr-map">
+    <div class="mt-map">
       <svg viewBox="-24 10 448 396" role="group" aria-label={t('Every trap by family and power')}>
         {[90, 80, 70, 60].map((p) => (
-          <g class="tr-map-ring">
+          <g class="mt-map-ring">
             <circle cx={C} cy={C} r={rOf(p)} />
             <text x={C + 4} y={C - rOf(p) - 4}>{p}</text>
           </g>
@@ -132,13 +133,13 @@ function PowerMap({ open }: { open: (x: Trap) => void }) {
           const [lx, ly] = at(LABEL, (fi + 0.5) * SPAN);
           return (
             <g style={{ '--c': `var(--emo-${FAMILIES[f].hue})` }}>
-              <line x1={C} y1={C} x2={x1} y2={y1} class="tr-map-spoke" />
-              <text x={lx} y={ly} class="tr-map-family" text-anchor="middle" dominant-baseline="central">{t(FAMILIES[f].name)}</text>
+              <line x1={C} y1={C} x2={x1} y2={y1} class="mt-map-spoke" />
+              <text x={lx} y={ly} class="mt-map-family" text-anchor="middle" dominant-baseline="central">{t(FAMILIES[f].name)}</text>
             </g>
           );
         })}
         {focus && (
-          <g class="tr-map-kin" style={{ '--c': `var(--emo-${hueOf(focus)})` }}>
+          <g class="mt-map-kin" style={{ '--c': `var(--emo-${hueOf(focus)})` }}>
             {focus.kin.map((k) => {
               const a = WHERE.get(focus.id)!, b = WHERE.get(k);
               return b && <path d={`M${a.px} ${a.py}Q${C} ${C} ${b.px} ${b.py}`} />;
@@ -147,7 +148,7 @@ function PowerMap({ open }: { open: (x: Trap) => void }) {
         )}
         {STARS.map(({ x, px, py }) => (
           <g
-            class={`tr-star${hot === x.id ? ' is-hot' : ''}${focus && focus.kin.includes(x.id) ? ' is-kin' : ''}`}
+            class={`mt-star${hot === x.id ? ' is-hot' : ''}${focus && focus.kin.includes(x.id) ? ' is-kin' : ''}`}
             style={{ '--c': `var(--emo-${hueOf(x)})` }}
             role="button"
             tabIndex={0}
@@ -159,11 +160,11 @@ function PowerMap({ open }: { open: (x: Trap) => void }) {
             onFocus={() => setHot(x.id)}
             onBlur={() => setHot((h) => (h === x.id ? null : h))}
           >
-            <circle cx={px} cy={py} r={14} class="tr-star-hit" />
-            <circle cx={px} cy={py} r={2.6 + x.reach * 0.45} class="tr-star-dot" />
+            <circle cx={px} cy={py} r={14} class="mt-star-hit" />
+            <circle cx={px} cy={py} r={2.6 + x.reach * 0.45} class="mt-star-dot" />
           </g>
         ))}
-        <g class="tr-map-hub">
+        <g class="mt-map-hub">
           <circle cx={C} cy={C} r={22} />
           <text x={C} y={C} text-anchor="middle" dominant-baseline="central">{focus ? power(focus) : '∞'}</text>
         </g>
@@ -210,17 +211,17 @@ function TrapDetail({ x, caught, onCaught, go, openPrinciple, openLaw, onShare }
   // a kind of link shows only with somewhere to go (none on a shared link) and something in it; the section only with one
   const linked = (!!openPrinciple && disarms.length > 0) || (!!openLaw && laws.length > 0) || (!!go && kin.length > 0);
   return (
-    <article class="lrn-detail tr-detail" key={x.id}>
+    <article class="lrn-detail mt-detail" key={x.id}>
       {/* on a wide screen the rail (who it is, how strong) stays at the left while the chapters flow beside it; elsewhere both add no box (styles/learn.css) */}
       <div class="lrn-d-rail">
         <DetailHead id={x.id} hue={hue} kicker={`${t(FAMILIES[x.family].name)} · ${t(FAMILIES[x.family].motto)}`} title={x.name} line={x.line} onShare={onShare}>
           {x.aka && <p>{t('also called')} {x.aka}</p>}
         </DetailHead>
 
-        <div class="lrn-meters tr-power">
+        <div class="lrn-meters mt-power">
           <Gauge value={power(x)} hue={hue} draw />
-          <p class="tr-power-name"><b>{t('Power')}</b><small>{t('out of 100')}</small></p>
-          <div class="tr-power-meters">
+          <p class="mt-power-name"><b>{t('Power')}</b><small>{t('out of 100')}</small></p>
+          <div class="mt-power-meters">
             {meters.map(([label, v, about]) => <Meter label={label} value={v} about={about} />)}
           </div>
         </div>
@@ -230,9 +231,9 @@ function TrapDetail({ x, caught, onCaught, go, openPrinciple, openLaw, onShare }
         {/* the self-test comes before anything that explains it, so the answer is your instinct's, not the page's */}
         {x.test && (
           <section class="lrn-d-sec">
-            <header class="tr-d-ask">
+            <header class="mt-d-ask">
               <h3 class="lrn-d-h">{t('Try it on yourself')}</h3>
-              <p class="tr-d-note">{t('Answer with your first instinct, before you read on: the rest of the page gives it away.')}</p>
+              <p class="mt-d-note">{t('Answer with your first instinct, before you read on: the rest of the page gives it away.')}</p>
             </header>
             <Quiz {...x.test} />
           </section>
@@ -244,7 +245,7 @@ function TrapDetail({ x, caught, onCaught, go, openPrinciple, openLaw, onShare }
           {/* the experiment is the story right after the idea, and how well it has held up sits at its foot */}
           <Aside icon="info-circle" label={t('The experiment')} title={x.study.title} who={x.study.who}>
             <p>{x.study.text}</p>
-            <p class="tr-ev">
+            <p class="mt-ev">
               <Ico name={x.evidence === 'debated' ? 'alert-circle' : 'check'} size={14} arrive />
               <span><b>{t('Evidence: {level}', { level: t(ev) })}</b> {t(evAbout)}</span>
             </p>
@@ -337,7 +338,7 @@ export function Traps({ query: params }: { query: URLSearchParams }) {
   const [solo] = useState(() => onSharedLink && open !== null);
   const [family, setFamily] = usePref<string>('traps-family', 'all', ['all', ...FAMILY_IDS]);
   const [sort, setSort] = usePref<Sort>('traps-sort', 'family', SORTS);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useKeptSearch('traps');
   // how often you've caught yourself in each trap, on this device
   const [caught, setCaught] = useLocal<Record<string, number>>('mm-traps-caught', {});
   // counted at once, with Undo for a slip of the finger
@@ -383,7 +384,7 @@ export function Traps({ query: params }: { query: URLSearchParams }) {
         top={
           <>
             {ranked ? t(FAMILIES[x.family].name) : sort === 'name' ? `#${RANK.get(x.id)} · ${t(FAMILIES[x.family].name)}` : `#${RANK.get(x.id)}`}
-            {n > 0 && <span class="tr-caught"><Ico name="eye" size={12} />{n}</span>}
+            {n > 0 && <span class="mt-caught"><Ico name="eye" size={12} />{n}</span>}
           </>
         }
         badge={x.evidence === 'debated' ? t('debated') : undefined}
@@ -412,7 +413,7 @@ export function Traps({ query: params }: { query: URLSearchParams }) {
     <div class="page lrn-page traps-page" style={{ '--accent': `var(--emo-${WORLD})` }}>
       <div class="journal-top lrn-top" style={{ '--sky': `var(--emo-${WORLD})` }}>
         <Sky world={WORLD} />
-        <PageHead title={t('Mind traps')} back={onSharedLink ? undefined : () => goBack()} actions={<ShareButton onClick={() => setSharing({ path: 'traps', title: t('Mind traps') })} />} subtitle={t('40 ways your brain fools you, ranked by how hard they pull')} />
+        <PageHead title={t('Mind traps')} back={onSharedLink ? undefined : () => goBack()} wheel={!onSharedLink} world={WORLD} actions={<ShareButton onClick={() => setSharing({ path: 'traps', title: t('Mind traps') })} />} subtitle={t('40 ways your brain fools you, ranked by how hard they pull')} />
         <div class="media-stats stats-figures">
           <span class="stat" style={{ '--i': 0 }} title={t('in {n} families', { n: FAMILY_IDS.length })}>
             <b>{TRAPS.length}</b>
@@ -427,13 +428,10 @@ export function Traps({ query: params }: { query: URLSearchParams }) {
             <small>{t('Caught yourself')}</small>
           </span>
         </div>
-        <label class="search">
-          <Ico name="search" size={18} />
-          <input type="search" value={query} onInput={(e) => setQuery(e.currentTarget.value)} placeholder={t('Search traps or thoughts')} aria-label={t('Search traps or thoughts')} />
-        </label>
+        <SearchField value={query} onInput={setQuery} label={t('Search traps or thoughts')} />
       </div>
 
-      <div class="lrn">
+      <div class={`lrn${query.trim() ? ' is-searching' : ''}`}>
         <div class="lrn-side">
           <Today
             kicker={t('Trap of the day')}
@@ -473,7 +471,7 @@ export function Traps({ query: params }: { query: URLSearchParams }) {
         </div>
 
         <div class="lrn-main">
-          <div class="tr-list">
+          <div class="mt-list">
             <div class="lrn-head">
               <div class="chips scroll-x lrn-chips" role="toolbar" aria-label={t('Family')}>
                 <button class="chip" aria-pressed={!picked} onClick={() => setFamily('all')}>{t('All')}</button>
@@ -503,14 +501,14 @@ export function Traps({ query: params }: { query: URLSearchParams }) {
                 ))}
               </div>
             ) : (
-              <div class="empty-note">
+              <div class="empty-note center">
                 <p>{t('No trap matches that. Which is, of course, exactly what a trap would want you to think.')}</p>
                 <button class="btn btn-quiet" onClick={() => { setQuery(''); setFamily('all'); }}>{t('Clear filters')}</button>
               </div>
             )}
           </div>
 
-          <section class="card lrn-card tr-method">
+          <section class="card lrn-card mt-method">
             <header class="lrn-card-head">
               <h2 class="lrn-card-title">{t('How power is scored')}</h2>
             </header>
@@ -527,7 +525,7 @@ export function Traps({ query: params }: { query: URLSearchParams }) {
             </ul>
           </section>
 
-          <section class="card lrn-card tr-more">
+          <section class="card lrn-card mt-more">
             <p>{t('Knowing about a trap doesn’t free you from it, and neither does being clever: in study after study, people with higher cognitive ability fell for many biases about as often as everyone else, and were no better at seeing their own. Reading about them changes little. Practice with feedback does better: in 2015 a single training game cut several biases, and the effect was still there two months later. What helps most is slower thinking at the moments that matter, other people who will tell you when you’re wrong, and writing things down before you know how they turn out.')}</p>
             <div class="lrn-links">
               <LinkRow

@@ -381,6 +381,9 @@ Reuse these before writing new CSS (all in `app.css` unless noted):
 | `.section`, `.section-title` | A titled block within a page |
 | `.empty`, `.empty-note` | Empty states: a centred one for a whole screen, a quiet line inside a section |
 | `.stack-l`, `.row` | Layout helpers |
+| `SearchField` (`components/SearchField.tsx`) | Every search or filter field: the glass, a ✕ that clears, Escape, and the `/` key |
+| `LoadError` (`components/LoadError.tsx`) | A failed load inside a sheet or section, with "Try again" |
+| `StatGhosts` (`components/StatGhosts.tsx`) | Ghost tiles and cards for the stats pages |
 | `.glass`, `.glass-btn` (`glass.css`) | Floating chrome |
 | `Sheet`, `Confirm`, `Toasts`, `PageHead` (components) | Bottom sheets, confirmations, toasts, list-screen headers |
 | `PowerGauge`, `PowerStrip`, `PowerBar`, `Rolling` (`components/power.tsx`, `power.css`) | Power (⚡) you can see: a ring that fills against a target (laps past it, a notch for last time, surges as it grows), a segmented strip a set per segment, one bar against a target, a number that rolls to each new value |
@@ -399,7 +402,10 @@ Reuse these before writing new CSS (all in `app.css` unless noted):
 
 **Same job, same pattern.**
 - Every list screen: `PageHead` (title, actions), then filters as `.chips.scroll-x`, then the list.
-- Every page you go into: `PageHead` with `back` (the glass arrow above the title), then sections.
+- Every page you go into: `PageHead` with `back` (the glass arrow above the title), then sections. One that's on the wheel
+  passes `wheel` too, so you can go on to another place without going back first.
+- Every list you open things from keeps its search, filters and drawn length for Back (`keepOnLeave` / `kept` in
+  `lib/router.ts`, and `usePaged`'s `start`).
 - Every page where you edit one thing (a note, a book, a person, a song, a repo): an `.editor-bar`
   instead of `PageHead`, with the glass back arrow, a glass trash (or a "More" menu when there's more
   than delete) and a tinted "Done" at the end; the title is the editable field below it.
@@ -424,6 +430,7 @@ brackets), applied to this one. When a screen breaks one, fixing it is worth mor
    - Every tappable thing is at least `--h-m` (44px) to a finger. A smaller visual can keep a larger hit
      area with a `::before` that extends it (as `.mention-close` and the note's details line do).
    - Keep at least 8px between two tappable things, so a thumb doesn't land on the neighbour.
+   - The 34px controls (`.btn-s`, `.chip`, `.icon-btn.small`) already take 44px of height on touch (`app.css`).
    - A row that holds a switch is its `<label>` (`label.list-row`, `.share-part`), so the whole row flips
      it, not only the 50×30 switch.
    - The main action of a screen or sheet sits where the thumb already is: at the bottom on a phone, full
@@ -469,6 +476,9 @@ brackets), applied to this one. When a screen breaks one, fixing it is worth mor
    - The same gesture means the same thing everywhere (a swipe, a long press). If one list swipes to
      delete, they all do, or none do.
 
+   - On a computer the same keys work everywhere (`lib/shortcuts.ts`): Ctrl/⌘ K finds anything, `/` this page's search, `N` a
+     new note, `?` lists them, arrows move along tabs. A page with its search put away calls `useSearchKey`.
+
 8. **Short paths (effort).** Count the taps for the jobs people come for (check in a feeling, write a
    note, add a book or a song). Three or fewer is the goal. Prefill what's known, and remember the last
    choice.
@@ -507,7 +517,8 @@ save fails, and how a mistake is undone. The biggest friction on that path is th
 - [ ] Spacing, icon sizes, breakpoints and z-index from the tables above
 - [ ] Built from the components above; same pattern as the screens that do the same job
 - [ ] Line icons in controls; a mark (not a big line icon) for empty states and hero moments where one fits
-- [ ] New top-level classes have a component prefix (`wf-`, `nw-`…); a view imports the lazy stylesheet it uses
+- [ ] New top-level classes have a component prefix (`wf-`, `nw-`…) no other stylesheet uses (lazy styles stay loaded, so two
+      pages sharing one break each other: `grep` first); a view imports the lazy stylesheet it uses
 - [ ] Looks right in dark mode
 - [ ] Touch targets ≥ `--h-m` on phones
 - [ ] One primary action; the main job takes few taps; every tap answers; mistakes can be undone

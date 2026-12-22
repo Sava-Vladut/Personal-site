@@ -12,7 +12,8 @@ import { PageHead } from '../components/PageHead';
 import { LearnShare, SharedEntry, ShareButton, onSharedLink, type ShareTarget } from '../components/LearnShare';
 import { Sky } from '../components/Sky';
 import { SortChip } from '../components/collection';
-import { Aside, Caption, DetailHead, GroupHead, Ico, LensSwitch, LinkRow, Meter, Option, Row, Tally, Today, Verdict, jumpTop, playIcon, shuffle, useLive, useLocal, useSwapped } from '../components/learn';
+import { SearchField } from '../components/SearchField';
+import { Aside, Caption, DetailHead, GroupHead, Ico, LensSwitch, LinkRow, Meter, Option, Row, Tally, Today, Verdict, jumpTop, playIcon, shuffle, useLive, useKeptSearch, useLocal, useSwapped } from '../components/learn';
 import '../styles/stats.css';
 import '../styles/laws.css';
 
@@ -371,7 +372,7 @@ export function Laws({ query: params }: { query: URLSearchParams }) {
   const [realm, setRealm] = usePref<string>('laws-realm', 'all', ['all', ...REALM_IDS]);
   const [sort, setSort] = usePref<Sort>('laws-sort', 'arena', SORTS);
   const [lens, setLens] = usePref<Lens>('laws-lens', 'player', LENSES);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useKeptSearch('laws');
   const [seen, setSeen] = useLocal<Seen>('mm-laws-seen', {});
   // counted at once, with Undo for a slip of the finger
   const addSeen = (n: number, k: 'on' | 'by') => {
@@ -425,7 +426,7 @@ export function Laws({ query: params }: { query: URLSearchParams }) {
     <div class="page lrn-page laws-page" style={{ '--accent': `var(--emo-${WORLD})` }}>
       <div class="journal-top lrn-top" style={{ '--sky': `var(--emo-${WORLD})` }}>
         <Sky world={WORLD} />
-        <PageHead title={t('Laws of power')} back={onSharedLink ? undefined : () => goBack()} actions={<ShareButton onClick={() => setSharing({ path: 'laws', title: t('Laws of power') })} />} subtitle={t('The 48 laws: the history, the psychology and how to see them coming')} />
+        <PageHead title={t('Laws of power')} back={onSharedLink ? undefined : () => goBack()} wheel={!onSharedLink} world={WORLD} actions={<ShareButton onClick={() => setSharing({ path: 'laws', title: t('Laws of power') })} />} subtitle={t('The 48 laws: the history, the psychology and how to see them coming')} />
         <div class="media-stats stats-figures">
           <span class="stat" style={{ '--i': 0 }}>
             <b>{LAWS.length}</b>
@@ -440,13 +441,10 @@ export function Laws({ query: params }: { query: URLSearchParams }) {
             <small>{t('Played on you')}</small>
           </span>
         </div>
-        <label class="search">
-          <Ico name="search" size={18} />
-          <input type="search" value={query} onInput={(e) => setQuery(e.currentTarget.value)} placeholder={search} aria-label={search} />
-        </label>
+        <SearchField value={query} onInput={setQuery} label={search} />
       </div>
 
-      <div class="lrn">
+      <div class={`lrn${query.trim() ? ' is-searching' : ''}`}>
         <div class="lrn-side">
           <Today
             kicker={t('Law of the day')}
@@ -461,7 +459,7 @@ export function Laws({ query: params }: { query: URLSearchParams }) {
 
           <section class="card lrn-card">
             <header class="lrn-card-head">
-              <h3 class="lrn-card-title">{t('How dark, how common')}</h3>
+              <h2 class="lrn-card-title">{t('How dark, how common')}</h2>
               <p class="lrn-card-sub">{t('Every law by darkness and how often it plays out')}</p>
             </header>
             <ShadowMap open={openLaw} />
@@ -469,7 +467,7 @@ export function Laws({ query: params }: { query: URLSearchParams }) {
 
           <section class="card lrn-card">
             <header class="lrn-card-head">
-              <h3 class="lrn-card-title">{t('Name the move')}</h3>
+              <h2 class="lrn-card-title">{t('Name the move')}</h2>
               <p class="lrn-card-sub">{t('Which law is being played?')}</p>
             </header>
             <NameTheMove open={openLaw} />
@@ -478,7 +476,7 @@ export function Laws({ query: params }: { query: URLSearchParams }) {
           {!onSharedLink && (
             <section class="card lrn-card">
               <header class="lrn-card-head">
-                <h3 class="lrn-card-title">{t('The mind traps they spring')} <span class="lrn-count">{SPRUNG.length}</span></h3>
+                <h2 class="lrn-card-title">{t('The mind traps they spring')} <span class="lrn-count">{SPRUNG.length}</span></h2>
                 <p class="lrn-card-sub">{t('The biases the laws lean on most. Tap one to read it in Mind traps.')}</p>
               </header>
               <ol class="ranked lw-sprung">
@@ -560,7 +558,7 @@ export function Laws({ query: params }: { query: URLSearchParams }) {
               })}
             </div>
             {!shown.length && (
-              <div class="empty-note">
+              <div class="empty-note center">
                 <p>{t('No law matches that. Saying less than necessary, perhaps.')}</p>
                 <button class="btn btn-quiet" onClick={() => { setQuery(''); setRealm('all'); }}>{t('Clear filters')}</button>
               </div>

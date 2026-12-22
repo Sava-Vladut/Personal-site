@@ -37,8 +37,18 @@ html:not([data-nav]) { transition: --accent var(--dur-3) ease; }
   transition: translate var(--dur-3) var(--spring);
 }
 .seg.tabs button[aria-selected='true'] { background: none; box-shadow: none; }
-/* six tabs on a phone: a size smaller so every name fits */
-@media (max-width: 480px) { .stats-top .seg.tabs button { min-width: 0; font-size: var(--text-m); letter-spacing: -0.01em; white-space: nowrap; } }
+/* tabs with an icon (Stats, Training): on a phone the icon sits over a small name, so every name fits; tabs without one
+   just go a size smaller */
+.seg.tabs button > svg { flex: none; }
+.seg.tabs button > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+@media (max-width: 560px) {
+  .stats-top .seg.tabs button { min-width: 0; font-size: var(--text-m); letter-spacing: -0.01em; white-space: nowrap; }
+  .stats-top .seg.tabs button:has(> svg) { flex-direction: column; gap: 2px; height: var(--h-m); font-size: var(--text-xs); line-height: 1; letter-spacing: 0; }
+  /* seven of them: a little of the page's margin helps the longest names */
+  .stats-top .st-tabs { margin-inline: -8px; }
+}
+/* seven names and icons side by side don't fit a row; the names say enough */
+@media (min-width: 560.02px) { .st-tabs button > svg { display: none; } }
 
 /* ---------- scroll reveal: each card waits, paused at its first frame, until it comes into view ---------- */
 
@@ -279,12 +289,6 @@ html:not([data-nav]) { transition: --accent var(--dur-3) ease; }
 
 /* ---------- weather tab ---------- */
 .tile-value.small { font-size: var(--text-xl); line-height: 1.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.weather-empty { padding: 28px 18px; display: grid; gap: 10px; justify-items: center; text-align: center; }
-.weather-empty p { color: var(--ink-3); max-width: 36ch; }
-.weather-empty-ico {
-  width: 52px; height: 52px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in oklab, var(--accent) 16%, var(--surface)); color: color-mix(in oklab, var(--accent) 80%, var(--ink));
-}
 /* the map tab: the heat map in a card, moved and zoomed in place */
 .st-map-view { height: clamp(320px, 58vh, 560px); margin-top: 12px; border-radius: var(--r-m); }
 
@@ -298,8 +302,8 @@ html:not([data-nav]) { transition: --accent var(--dur-3) ease; }
 .stats-figures .stat b { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
 .stat-aside { font: var(--w-medium) var(--text-xs) var(--sans); font-style: normal; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
 .stat-aside .delta { color: var(--ink-3); }
-.stats-page .chart-card .chart-title { font: var(--w-medium) var(--text-l)/1.25 var(--serif); letter-spacing: -0.005em; }
-.stats-page .chart-card .chart-title::before { content: none; }
+.stats-page :is(.chart-card, .tw-list, .gl-list) .chart-title { font: var(--w-medium) var(--text-l)/1.25 var(--serif); letter-spacing: -0.005em; }
+.stats-page :is(.chart-card, .tw-list, .gl-list) .chart-title::before { content: none; }
 .stats-page .insights .chart-title { font: var(--w-medium) var(--text-l)/1.25 var(--serif); }
 .stats-page .insights .chart-title > svg { color: var(--accent); }
 
@@ -318,6 +322,9 @@ html:not([data-nav]) { transition: --accent var(--dur-3) ease; }
 .cc-cross { stroke: var(--ink-3); stroke-width: 1; }
 .cc-dot { fill: var(--surface); stroke: var(--ink); stroke-width: 2; }
 .cc-hit, .cc-cell { outline: none; cursor: default; }
+.cc-hit.opens, .px[role='button'] { cursor: pointer; }
+/* a day's tooltip on a phone ends in the way to its entries */
+.tip-open { margin: 6px 0 2px; pointer-events: auto; }
 .cc-cell:focus-visible { fill: color-mix(in oklab, var(--ink) 6%, transparent); }
 /* each cloud's world sprite sits in it, popping in as its cloud rolls in, with a halo of the card so it reads over the letters */
 .cc-mark { pointer-events: none; }
@@ -362,20 +369,16 @@ html:not([data-nav]) { transition: --accent var(--dur-3) ease; }
 /* the chart ⇄ table switch: the table settles in like the chart does */
 .chart-card .table-wrap { animation: arrive-soft var(--dur-3) var(--ease-emph) backwards; }
 /* a tab with nothing to show (no weather, no places) arrives with the rest of the tab */
-.tab-panel > .weather-empty { animation: arrive-soft var(--dur-3) var(--ease-emph) backwards; }
+.tab-panel > :is(.empty, .empty-note) { animation: arrive-soft var(--dur-3) var(--ease-emph) backwards; }
 /* the brain's description changes with the part you pick: the new text rises in */
 .brain-detail > * { animation: arrive-soft var(--dur-2) var(--ease-emph) backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .tooltip, .chart .crosshair, .chart .dot.ring, .cc-cross, .chart-card .table-wrap, .tab-panel > .weather-empty, .brain-detail > * { animation: none; }
+  .tooltip, .chart .crosshair, .chart .dot.ring, .cc-cross, .chart-card .table-wrap, .tab-panel > :is(.empty, .empty-note), .brain-detail > * { animation: none; }
 }
 
 /* ---------- Music: the eras of your music (views/stats/Eras.tsx) ---------- */
 
-.eras { gap: 16px; }
-.eras-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: var(--text-m); color: var(--ink-2); }
-.eras-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.eras-legend i { width: 8px; height: 8px; border-radius: 50%; }
-.eras-list { display: grid; gap: 12px; }
+.era-split { margin-top: 12px; }
 .era { position: relative; display: grid; gap: 10px; padding: 16px 16px 16px 20px; overflow: hidden; }
 .era::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--paint); }
 .era-head { display: flex; align-items: center; gap: 14px; }
@@ -384,8 +387,8 @@ html:not([data-nav]) { transition: --accent var(--dur-3) ease; }
 .era-title { min-width: 0; display: grid; gap: 2px; }
 .era-title h3 { margin: 0; font: var(--w-bold) var(--text-xl)/1.2 var(--serif); }
 .era-text { margin: 0; white-space: pre-wrap; line-height: 1.55; color: var(--ink-2); }
-.era-songs { display: grid; gap: 2px; }
-.era-song { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--text-m); color: var(--ink-2); }
+.era-songs { display: grid; }
+.era-song { width: 100%; min-height: var(--h-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--text-m); color: var(--ink-2); }
 .era-song span { color: var(--ink-3); }
 @media (hover: hover) { .era-song:hover b { text-decoration: underline; } }
 

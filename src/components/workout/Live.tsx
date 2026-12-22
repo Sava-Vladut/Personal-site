@@ -32,10 +32,11 @@ import { FormBadge, FormPop, pct } from './Form';
 import { ItemMenu } from './ItemMenu';
 import { Picker } from './Picker';
 import { PushupCounter, unlockSound } from './PushupCounter';
+import { playRestSound, readyRestSound } from './restSound';
 import { SetRows } from './SetRows';
 import {
   clock, itemActions, itemParts, lastPlanWorkout, lastSets, PerUnit, restText, setParts, setsLine, TargetStepper, totalReps, Thumb,
-  useClock, useDraft, useMoves, useUsedCounts, useWakeLock, whereAt,
+  toastDiscarded, useClock, useDraft, useMoves, useUsedCounts, useWakeLock, whereAt,
 } from './shared';
 import '../../styles/workout-live.css';
 
@@ -47,7 +48,7 @@ const cheered = new Set<string>();
 
 export function Live({ workout }: { workout: Workout }) {
   const all = useWorkouts();
-  const { draft: w, update: put, flush, drop } = useDraft(workout, saveWorkout);
+  const { draft: w, update: put, flush, drop, now: latestW } = useDraft(workout, saveWorkout);
   const ghosts = useMemo(() => lastSets(all, w.id), [all]);
   // every change goes through form: a set ticked off is timed and measured against last time, and each set's form is kept on it
   const hist = useMemo(() => historyOf(all, w.id), [all]);
@@ -76,6 +77,7 @@ export function Live({ workout }: { workout: Workout }) {
 
   const [awake, setAwake] = usePref<boolean>('wo-awake', true);
   useWakeLock(awake);
+  const [restSound, setRestSound] = usePref<boolean>('wo-rest-sound', false);
 
   const [rest, setRestNow] = useState<Rest | null>(() => (resting && resting.end > Date.now() ? resting : null));
   const setRest = (r: Rest | null) => setRestNow((resting = r));
@@ -109,11 +111,12 @@ export function Live({ workout }: { workout: Workout }) {
   const discard = async () => {
     const yes = await ask({ title: t('Discard this workout?'), text: t('None of its sets will be kept.'), ok: t('Discard'), danger: true });
     if (!yes) return;
+    const thrown = latestW.current;
     drop();
     setRest(null);
     setOptions(false);
     await deleteWorkout(w.id);
-    toast(t('Workout discarded'));
+    toastDiscarded(thrown);
     scrollTo({ top: 0 });
   };
   const save = async (finished: Workout, plan: Routine | null) => {
@@ -132,7 +135,11 @@ export function Live({ workout }: { workout: Workout }) {
     flush();
     setFinishing(true);
   };
-  const restAfter = (it: Item) => it.rest > 0 && setRest({ end: Date.now() + it.rest * 1000, total: it.rest });
+  const restAfter = (it: Item) => {
+    if (it.rest <= 0) return;
+    if (restSound) readyRestSound(); // this is a tap: the sound at the end can play
+    setRest({ end: Date.now() + it.rest * 1000, total: it.rest });
+  };
   /** Brings an exercise up: open, on the stage on a wide screen, in view on a phone (on a wide screen only if it's scrolled past). */
   const go = (i: number) => {
     const it = w.items[i];
@@ -225,7 +232,7 @@ export function Live({ workout }: { workout: Workout }) {
       <aside class="wo-side" data-no-reveal>
         <div class="wo-cockpit">
           <LiveBar w={w} power={power} raw={raw} done={done} sets={sets} parts={parts} ghost={lastPower} wide={wide} onOptions={() => setOptions(true)} onFinish={finish} />
-          {wide && rest && <RestPill card rest={rest} onRest={setRest} next={restNext} form={restForm} />}
+          {wide && rest && <RestPill card sound={restSound} rest={rest} onRest={setRest} next={restNext} form={restForm} />}
         </div>
         {wide && w.items.length > 0 && <Rail items={w.items} bw={w.bw} ghosts={ghosts} stage={stage} powerOf={powerOf} onGo={go} onAdd={() => setPicking({ swap: null })} />}
       </aside>
@@ -274,7 +281,7 @@ export function Live({ workout }: { workout: Workout }) {
         <Empty onPick={() => setPicking({ swap: null })} onAdd={(m) => act.add([m], null)} />
       )}
 
-      {!wide && rest && <RestPill rest={rest} onRest={setRest} next={restNext} form={restForm} />}
+      {!wide && rest && <RestPill sound={restSound} rest={rest} onRest={setRest} next={restNext} form={restForm} />}
       <FormPop form={latest} />
 
       <Celebrate open={cheer} title={t('Target met')} onDone={() => setCheer(false)}>
@@ -339,6 +346,23 @@ export function Live({ workout }: { workout: Workout }) {
               <span class="row gap-s"><Icon name="sun" size={18} />{t('Keep the screen on')}</span>
               <button type="button" class="switch" role="switch" aria-checked={awake} aria-label={t('Keep the screen on')} onClick={() => setAwake(!awake)} />
             </label>
+            <label class="list-row">
+              <span class="row gap-s"><Icon name="volume" size={18} />{t('Sound when the rest is over')}</span>
+              <button
+                type="button"
+                class="switch"
+                role="switch"
+                aria-checked={restSound}
+                aria-label={t('Sound when the rest is over')}
+                onClick={() => {
+                  setRestSound(!restSound);
+                  if (restSound) return;
+                  // turned on: this is what it sounds like
+                  readyRestSound();
+                  playRestSound();
+                }}
+              />
+            </label>
             <button class="list-row action danger" onClick={discard}>
               <span class="row gap-s"><Icon name="trash" size={18} />{t('Discard workout')}</span>
             </button>
@@ -355,7 +379,7 @@ export function Live({ workout }: { workout: Workout }) {
           }}
         />
       )}
-      <FinishSheet open={finishing} w={w} onClose={() => setFinishing(false)} onSave={save} onDiscard={discard} />
+      <FinishSheet open={finishing} w={w} onChange={(x) => put((y) => ({ ...y, ...x }))} onClose={() => setFinishing(false)} onSave={save} onDiscard={discard} />
     </div>
   );
 }
@@ -710,7 +734,7 @@ function Empty({ onPick, onAdd }: { onPick: () => void; onAdd: (m: Move) => void
 /** What the next set stands to earn or lose: the short-rest bonus till `until` (0 for none), the cut for one muscle again. */
 interface RestForm { until: number; cut: { row: number; f: number; cap: boolean } | null }
 
-function RestPill({ rest, onRest, next, card, form }: { rest: Rest; onRest: (r: Rest | null) => void; next: { name: string; n: number } | null; card?: boolean; form: RestForm }) {
+function RestPill({ rest, onRest, next, card, sound, form }: { rest: Rest; onRest: (r: Rest | null) => void; next: { name: string; n: number } | null; card?: boolean; sound: boolean; form: RestForm }) {
   const now = useClock();
   const left = Math.max(0, rest.end - now);
   const over = left <= 0;
@@ -721,6 +745,7 @@ function RestPill({ rest, onRest, next, card, form }: { rest: Rest; onRest: (r: 
     if (!over) return;
     if (typeof navigator.vibrate === 'function') navigator.vibrate([160, 90, 160]);
     else haptic(20);
+    if (sound && Date.now() - rest.end < 3000) playRestSound(); // not for one that ended while the page was away
     const gone = setTimeout(() => onRestRef.current(null), 3000);
     return () => clearTimeout(gone);
   }, [over]);

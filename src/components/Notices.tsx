@@ -12,7 +12,7 @@ import { keptLesson, lessonOf, type Lesson } from '../lib/lesson';
 import { dayMood } from '../lib/mood';
 import { momentsByPerson, monthsOf, trendOf, upcoming, whatsComing, whenLabel } from '../lib/people';
 import { navigate } from '../lib/router';
-import { lastExport, useBooks, usePeople, useSettings, useSongs, type Entry } from '../lib/store';
+import { lastExport, toast, useBooks, usePeople, useSettings, useSongs, type Entry } from '../lib/store';
 import { useSync } from '../lib/sync';
 import { usePoints } from '../lib/twitch';
 import { Icon, type UiName } from './icons';
@@ -322,26 +322,31 @@ export function Notices({ entries, picker, news }: { entries: Entry[]; picker: D
   }
 
   /* setting things up and keeping them safe */
-  if (missing.spotify) rows.push({ id: 'link:spotify', keep: 7, c: 'var(--emo-calm-safety)', icon: ico('brand-spotify'), title: t('Spotify isn’t connected'), sub: t('Search and Now playing need it'), go: () => navigate('settings') });
-  if (!settings.home) rows.push({ id: 'home', keep: 30, c: 'var(--emo-calm-safety)', icon: ico('home'), title: t('Set your home'), sub: t('So your check-ins get the weather'), go: () => navigate('settings') });
+  if (missing.spotify) rows.push({ id: 'link:spotify', keep: 7, c: 'var(--emo-calm-safety)', icon: ico('brand-spotify'), title: t('Spotify isn’t connected'), sub: t('Search and Now playing need it'), go: () => navigate('settings?at=spotify') });
+  if (!settings.home) rows.push({ id: 'home', keep: 30, c: 'var(--emo-calm-safety)', icon: ico('home'), title: t('Set your home'), sub: t('So your check-ins get the weather'), go: () => navigate('settings?at=weather') });
   if (sync.on && !sync.busy && (sync.error || (sync.last && now - sync.last > 2 * DAY))) {
-    rows.push({ id: 'sync', keep: 1, c: 'var(--emo-fear)', due: true, icon: ico('refresh'), title: sync.error ? t('Sync isn’t working') : t('Not synced for {span}', { span: count(Math.floor((now - sync.last) / DAY), 'day', 'days') }), sub: sync.error || t('Open Settings to check on it'), go: () => navigate('settings') });
+    rows.push({ id: 'sync', keep: 1, c: 'var(--emo-fear)', due: true, icon: ico('refresh'), title: sync.error ? t('Sync isn’t working') : t('Not synced for {span}', { span: count(Math.floor((now - sync.last) / DAY), 'day', 'days') }), sub: sync.error || t('Open Settings to check on it'), go: () => navigate('settings?at=sync') });
   }
   const backup = lastExport();
   if (entries.length >= 20 && now - backup > 60 * DAY) {
-    rows.push({ id: 'backup', keep: 30, c: 'var(--emo-calm-safety)', icon: ico('download'), title: t('Back up your journal'), sub: backup ? t('Last backup {date}', { date: shortDate(keyOf(new Date(backup))) }) : t('You haven’t saved a backup yet'), go: () => navigate('settings') });
+    rows.push({ id: 'backup', keep: 30, c: 'var(--emo-calm-safety)', icon: ico('download'), title: t('Back up your journal'), sub: backup ? t('Last backup {date}', { date: shortDate(keyOf(new Date(backup))) }) : t('You haven’t saved a backup yet'), go: () => navigate('settings?at=data') });
   }
 
   /* news, and something to learn */
   if (news.latest) rows.push({ id: 'news:' + news.latest.version, c: 'var(--emo-hope-interest)', icon: ico('sparkles'), title: t('Updated to {v}', { v: news.latest.version }), sub: news.latest.changes[0], go: news.show });
   if (lesson) rows.push({ id: 'lesson', c: 'var(--emo-hope-interest)', icon: ico(LESSON_ICON[lesson.kind]), title: lesson.title, sub: `${LESSON_KIND[lesson.kind]} · ${lesson.line}`, go: () => navigate(lesson.to) });
 
-  const hide = (r: Row) => {
-    const next: Record<string, string> = {};
-    for (const [k, v] of Object.entries(hidden)) if (v >= today) next[k] = v;
-    next[r.id] = addDays(today, r.keep ?? 0);
+  const keep = (next: Record<string, string>) => {
     try { localStorage.setItem(HIDDEN, JSON.stringify(next)); } catch {}
     setHidden(next);
+  };
+  const hide = (r: Row) => {
+    // (as kept, not as drawn: two put away together would lose the first)
+    const next: Record<string, string> = {};
+    for (const [k, v] of Object.entries(readHidden())) if (v >= today) next[k] = v;
+    next[r.id] = addDays(today, r.keep ?? 0);
+    keep(next);
+    toast(t('Put away for now'), { label: t('Undo'), run: () => { const { [r.id]: _, ...rest } = readHidden(); keep(rest); } });
   };
 
   // what needs you first; the order otherwise stays put

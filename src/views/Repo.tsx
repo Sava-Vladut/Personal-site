@@ -268,6 +268,7 @@ export function RepoView({ id }: { id: string }) {
               <h2 class="title-s">{t('This repo isn’t available')}</h2>
               <p>{meta.status === 401 ? t('Log in with GitHub to open it.') : meta.status === 404 ? t('It may have been deleted, renamed or made private.') : meta.error}</p>
               {meta.status === 401 && <button class="btn btn-primary" onClick={() => connectGithub()}>{t('Log in')}</button>}
+              {meta.status !== 401 && meta.status !== 404 && <button class="btn btn-quiet" onClick={meta.reload}><Icon name="refresh" size={18} /> {t('Try again')}</button>}
             </>
           )}
           <button class="btn btn-quiet" onClick={() => goBack('repos')}>{t('Back to repos')}</button>
@@ -321,14 +322,14 @@ export function RepoView({ id }: { id: string }) {
         <div class="repo-facts">
           <span class="repo-vis">{isPrivate ? <><Icon name="lock" size={14} /> {t('Private')}</> : t('Public')}</span>
           {language && <span class="repo-lang"><i style={{ background: languageColor(language) }} />{language}</span>}
-          {gh && gh.stars > 0 && <span class="fade-arrive-soft"><Icon name="star" size={13} /> {gh.stars}</span>}
+          {gh && gh.stars > 0 && <span class="fade-arrive-soft"><Icon name="star" size={14} /> {gh.stars}</span>}
           {gh?.fork && <span class="fade-arrive-soft">{t('Fork')}</span>}
           {gh?.archived && <span class="fade-arrive-soft">{t('Archived')}</span>}
           {gh?.pushed && <span class="fade-arrive-soft">{t('pushed {when}', { when: ago(gh.pushed) })}</span>}
         </div>
         <h1 class="repo-title"><small>{owner}</small>{short}</h1>
         {description && <p class="repo-about fade-arrive-soft">{description}</p>}
-        {url && <a class="repo-open fade-arrive-soft" href={url} target="_blank" rel="noopener noreferrer"><Icon name="external-link" size={15} /> {t('Open on GitHub')}</a>}
+        {url && <a class="repo-open fade-arrive-soft" href={url} target="_blank" rel="noopener noreferrer"><Icon name="external-link" size={14} /> {t('Open on GitHub')}</a>}
         <CloneToServer id={number} />
         <Stars value={draft.rating} onChange={(rating) => update({ rating })} size={24} />
       </div>

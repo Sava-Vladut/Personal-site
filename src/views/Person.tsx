@@ -15,7 +15,7 @@ import { Avatar, initials, lastSeen, useMoments, usePages } from '../components/
 import { KeyDates } from '../components/KeyDates';
 import { ThemeSong } from '../components/ThemeSong';
 import { connectSpotify } from '../lib/spotify';
-import { tipProps } from '../components/charts';
+import { TipRow, WorldSplit, tipProps } from '../components/charts';
 import { Sheet } from '../components/Sheet';
 import { CheckInRow, NoteCard } from './Journal';
 import { t } from '../lib/i18n';
@@ -302,17 +302,15 @@ export function PersonView({ id }: { id: string }) {
 
         {felt.total > 0 && (
           <div class="card person-felt fade-arrive-soft">
-            <div class="chart-title">{t('How thinking of {name} felt', { name: first })}</div>
-            <div class="split-bar" role="img" aria-label={felt.worlds.map(([c, n]) => `${shortName(c)} ${Math.round((n / felt.total) * 100)}%`).join(', ')}>
-              {felt.worlds.map(([c, n]) => <i style={{ flex: n, background: `var(--emo-${c})` }} title={`${shortName(c)} · ${n}`} />)}
-            </div>
+            <h3 class="chart-title">{t('How thinking of {name} felt', { name: first })}</h3>
+            <WorldSplit cores={felt.worlds.map(([id, count]) => ({ id, count }))} total={felt.total} label={t('How thinking of {name} felt', { name: first })} />
             {months.some((m, i) => m.total && i < months.length - 1) && (
               <div class="month-strip-wrap fade-arrive-soft">
                 <div class="month-strip" role="img" aria-label={t('Feelings month by month over the last year') + (trend ? ': ' + (trend === 'warmer' ? t('lately warmer') : trend === 'heavier' ? t('lately heavier') : t('lately about the same')) : '')}>
                   {months.map((m) => (
                     <span
                       class={`month-col${m.total ? '' : ' is-empty'}`}
-                      {...(m.total ? tipProps(() => <><b>{monthLabel(m.y, m.m)}</b><br />{m.worlds.map(([c, n]) => `${shortName(c)} ${n}`).join(' · ')}</>, monthLabel(m.y, m.m)) : {})}
+                      {...(m.total ? tipProps(() => <><div class="tip-title">{monthLabel(m.y, m.m)}</div>{m.worlds.map(([c, n]) => <TipRow value={n} label={shortName(c)} color={`var(--emo-${c})`} />)}</>, monthLabel(m.y, m.m)) : {})}
                     >
                       <span class="month-bar">{m.worlds.map(([c, n]) => <i style={{ flex: n, background: `var(--emo-${c})` }} />)}</span>
                       <span class="month-name">{monthShort(m.y, m.m).slice(0, 1)}</span>

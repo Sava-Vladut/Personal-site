@@ -25,7 +25,7 @@
 .wo-pair { padding: 2px 6px; border-radius: var(--r-xs); font-size: var(--text-xs); font-weight: var(--w-bold); background: color-mix(in oklab, var(--accent) 16%, var(--surface-2)); color: color-mix(in oklab, var(--accent) 70%, var(--ink)); }
 .wo-sets-done.is-all { color: color-mix(in oklab, var(--accent) 72%, var(--ink)); font-weight: var(--w-bold); }
 .wo-done-line { white-space: normal; color: var(--ink-2); }
-.wo-rest-chip { height: 22px; padding: 0 8px 0 6px; margin-block: -2px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); font-size: var(--text-s); }
+.wo-rest-chip { position: relative; height: 22px; padding: 0 8px 0 6px; margin-block: -2px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); font-size: var(--text-s); }
 .wo-fold svg { transition: rotate var(--dur-2) var(--ease); }
 .wo-fold[aria-expanded='true'] svg { rotate: 180deg; }
 /* the power of its sets along the card under its name, a segment a set, filling as they're ticked off */
@@ -182,7 +182,7 @@ input.wo-scrub-input {
 .wo-power-goal { min-width: 0; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; }
 .wo-bar.is-met .wo-power-goal { color: color-mix(in oklab, var(--accent) 70%, var(--ink)); font-weight: var(--w-bold); }
 .wo-clock { flex: none; display: inline-flex; align-items: center; gap: 3px; font-weight: var(--w-bold); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.wo-bar-more { width: var(--h-s); height: var(--h-s); }
+.wo-bar-more { position: relative; width: var(--h-s); height: var(--h-s); margin-right: 2px; }
 .wo-finish { flex: none; padding: 0 14px 0 12px; gap: 6px; }
 /* a milestone just passed: "Halfway", "Past last time" */
 .wo-live-mile {
@@ -231,7 +231,7 @@ input.wo-scrub-input {
 .wo-rest.glass {
   position: fixed; z-index: 40; left: calc(50% + var(--side-w, 0px) / 2); bottom: calc(var(--nav-h) + var(--safe-b) + 12px);
   width: min(440px, calc(100% - 2 * var(--gutter) - var(--side-w, 0px)));
-  translate: -50% 0; display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; overflow: hidden;
+  translate: -50% 0; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 16px; overflow: hidden;
   border-radius: var(--r-pill); background: var(--glass-fill-strong); --glass-blur: 24px;
   animation: toast-in var(--dur-4) var(--spring); transition: translate var(--dur-3) var(--ease-emph), background-color var(--dur-2);
 }
@@ -241,6 +241,7 @@ input.wo-scrub-input {
 .wo-rest-n { font-size: var(--text-l); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
 .wo-rest-next { font-size: var(--text-s); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wo-rest-btn { flex: none; font-size: var(--text-m); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.wo-rest.glass .wo-rest-btn { width: var(--h-m); height: var(--h-m); }
 .wo-rest-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
 .wo-rest-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 1s linear; }
 .wo-rest.glass.is-over { background: var(--accent); color: var(--on-color); }
@@ -278,6 +279,13 @@ input.wo-scrub-input {
 .wo-feel button[aria-checked='true'] svg { animation: pop var(--dur-3) var(--spring-bouncy); }
 .wo-feel-label { margin-left: 8px; font-size: var(--text-m); font-weight: var(--w-medium); color: var(--ink-2); }
 .wo-to-plan { gap: 12px; }
+
+/* the small ones keep their look but take a finger's 44px (as app.css does for the shared controls) */
+@media (pointer: coarse) {
+  :is(.wo-rest-chip, .wo-bar-more, .wo-add-set)::before { content: ''; position: absolute; inset: -5px; }
+  .wo-add-set { position: relative; }
+  .wo-rest-chip::before { inset: -11px 0; }
+}
 
 @media (hover: hover) {
   .wo-usual.is-quick .wo-usual-chip:hover { background: var(--surface-2); }

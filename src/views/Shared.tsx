@@ -31,11 +31,11 @@ export function Shared({ token }: { token: string }) {
     return (
       <main class="app route-shared">
         <div class="page shared">
-          <div class="empty">
-            <h2 class="title-s">{note === 'gone' ? t('This note isn’t shared') : note === 'error' ? t('Couldn’t load this note') : t('Loading…')}</h2>
+          {note === 'loading' ? <p class="empty-note center loading-note">{t('Loading…')}</p> : <div class="empty fade-arrive-soft">
+            <h1 class="title-s">{note === 'gone' ? t('This note isn’t shared') : t('Couldn’t load this note')}</h1>
             {note === 'gone' && <p>{t('The link may have been stopped, or it was typed wrong.')}</p>}
             {note === 'error' && <><p>{t('Check your connection and try again.')}</p><button class="btn btn-quiet" onClick={load}><Icon name="refresh" size={18} /> {t('Try again')}</button></>}
-          </div>
+          </div>}
         </div>
       </main>
     );
@@ -56,7 +56,7 @@ export function Shared({ token }: { token: string }) {
 
   return (
     <main class="app route-shared">
-      <article class="page shared">
+      <article class="page shared fade-arrive-soft">
         <header class={`shared-head${cover ? ' has-cover' : ''}`}>
           {cover && (
             <img
@@ -143,8 +143,8 @@ function Details({ d, date }: { d: PublicDetails; date: string }) {
   const f = d.feelings;
   return (
     <div class="shared-details">
-      {d.weather && <span class="shared-detail"><WeatherMark w={{ ...d.weather, day: date }} size={15} /></span>}
-      {d.place && <span class="shared-detail"><Icon name="map-pin" size={15} /> <span>{d.place.name}</span></span>}
+      {d.weather && <span class="shared-detail"><WeatherMark w={{ ...d.weather, day: date }} size={14} /></span>}
+      {d.place && <span class="shared-detail"><Icon name="map-pin" size={14} /> <span>{d.place.name}</span></span>}
       {f?.emotions.map((id) => <EmotionChip key={id} id={id} size="sm" />)}
       {f && <span class="shared-intensity">{INTENSITY[f.intensity - 1]}</span>}
       {d.people?.map((p, i) => (

@@ -2,32 +2,34 @@ import { useMemo } from 'preact/hooks';
 import { fmtTemp } from '../../data/weather';
 import { navigate } from '../../lib/router';
 import { fmtMood, pct, weatherInsights, weatherStats, type Stats as S } from '../../lib/stats';
-import { useSettings } from '../../lib/store';
+import { useEntries, useSettings } from '../../lib/store';
 import { ChartCard, MoodRows, RevealStack } from '../../components/charts';
 import { Icon, Sprite } from '../../components/icons';
-import { Tile } from './parts';
+import { RangeEmpty, Tile } from './parts';
 import { count, t } from '../../lib/i18n';
 
 const hours = (h: number | null) => (h === null ? '—' : `${h.toFixed(1)} h`);
 
-export function Weather({ s }: { s: S }) {
+export function Weather({ s, onAll }: { s: S; onAll?: () => void }) {
+  const entries = useEntries();
   const settings = useSettings();
   const w = useMemo(() => weatherStats(s.list), [s]);
   const notes = useMemo(() => weatherInsights(w), [w]);
 
+  const off = !settings.weather || (!settings.home && !settings.places);
   const why = !settings.weather
     ? t('Turn on Weather in Settings to see how the sky, the temperature and the length of the day go with your mood.')
     : !settings.home && !settings.places
       ? t('Set your home in Settings, so the weather can be added to your entries.')
       : t('The weather is being added to your entries. It needs a connection, so check back in a moment.');
 
+  if (!w.covered && entries.some((e) => e.weather?.day === e.date)) return <RangeEmpty text={t('No weather in this range. Try a longer one.')} onAll={onAll} />;
   if (!w.covered)
     return (
-      <div class="card weather-empty">
-        <span class="weather-empty-ico"><Icon name="haze" size={26} /></span>
+      <div class="empty">
         <h2 class="title-s">{t('No weather yet')}</h2>
         <p>{why}</p>
-        <button class="btn btn-primary" onClick={() => navigate('settings')}>{t('Open Settings')}</button>
+        {off && <button class="btn btn-primary" onClick={() => navigate('settings?at=weather')}>{t('Open Settings')}</button>}
       </div>
     );
 

@@ -95,11 +95,13 @@ type Open = null | 'date' | 'emotion' | 'people' | 'cover-search' | 'cover-crop'
  * The Feelings page: everything about a note apart from its words — how it felt and how strongly, who it's about,
  * when it happened and its cover. It slides over the note and edits the same draft; Back returns to the writing.
  */
-export function NoteDetails({ open, onClose, draft, update, uploadCover, uploadingCover }: {
+export function NoteDetails({ open, onClose, draft, update, undoable, uploadCover, uploadingCover }: {
   open: boolean;
   onClose: () => void;
   draft: Entry;
   update: (patch: Partial<Entry>) => void;
+  /** The same, with a toast that offers to put it back. */
+  undoable: (said: string, patch: Partial<Entry>, back: (e: Entry) => Partial<Entry>) => void;
   uploadCover: (file: File | undefined) => Promise<void>;
   uploadingCover: boolean;
 }) {
@@ -148,6 +150,9 @@ export function NoteDetails({ open, onClose, draft, update, uploadCover, uploadi
   };
   const pictures: Cover[] = [...draft.photos.map((photo) => ({ photo })), ...draft.images.map((image) => ({ image }))];
   const same = (a: Cover | null, b: Cover) => !!a && ('photo' in a ? 'photo' in b && a.photo.id === b.photo.id : 'image' in b && a.image.url === b.image.url);
+  // what was chosen since stays: Undo only fills a place that's still empty
+  const removeCover = () => { const was = draft.cover; undoable(t('Cover removed'), { cover: null }, (e) => ({ cover: e.cover ?? was })); };
+  const removePlace = () => { const was = draft.place; undoable(t('Place removed'), { place: null }, (e) => ({ place: e.place ?? was })); };
   const only = draft.emotions.length === 1 ? EMOTION[draft.emotions[0]] : null;
   const weather = weatherOf(draft);
   const addHere = async () => {
@@ -226,7 +231,7 @@ export function NoteDetails({ open, onClose, draft, update, uploadCover, uploadi
               <span class="row">
                 <button class="btn btn-quiet btn-s" onClick={() => setSheet('place')}>{t('Change')}</button>
                 <button class="btn btn-quiet btn-s" onClick={() => { navigateAfterSheet('map?focus=' + draft.id); onClose(); }}>{t('Map')}</button>
-                <button class="icon-btn small" onClick={() => update({ place: null })} aria-label={t('Remove the place')} title={t('Remove the place')}><Icon name="trash" size={16} /></button>
+                <button class="icon-btn small" onClick={removePlace} aria-label={t('Remove the place')} title={t('Remove the place')}><Icon name="trash" size={16} /></button>
               </span>
             </Late>
           ) : (
@@ -239,7 +244,7 @@ export function NoteDetails({ open, onClose, draft, update, uploadCover, uploadi
               </button>
             </div>
           )}
-          {weather && <p class="details-hint wx-line fade-arrive"><Icon name={weatherIcon(weather.code, weather.dark)} size={15} /> {weatherLine(weather)}</p>}
+          {weather && <p class="details-hint wx-line fade-arrive"><Icon name={weatherIcon(weather.code, weather.dark)} size={14} /> {weatherLine(weather)}</p>}
         </section>
 
         <section class="details-section">
@@ -250,7 +255,7 @@ export function NoteDetails({ open, onClose, draft, update, uploadCover, uploadi
               <button class="cover-open" onClick={() => setSheet('cover-crop')} aria-label={t('Adjust the cover')}><CoverImg cover={draft.cover} /></button>
               <div class="cover-tools">
                 <button class="glass glass-btn cover-adjust" onClick={() => setSheet('cover-crop')}><Icon name="crop" size={18} /> {t('Adjust')}</button>
-                <button class="glass glass-btn round cover-remove" onClick={() => update({ cover: null })} aria-label={t('Remove cover')}><Icon name="trash" size={18} /></button>
+                <button class="glass glass-btn round cover-remove" onClick={removeCover} aria-label={t('Remove cover')}><Icon name="trash" size={18} /></button>
               </div>
             </Late>
           )}
@@ -262,7 +267,7 @@ export function NoteDetails({ open, onClose, draft, update, uploadCover, uploadi
               <Icon name="photo-search" size={20} /><span>{t('Find')}</span>
             </button>
             {pictures.map((c) => (
-              <button class="cover-pick is-pic" aria-pressed={same(draft.cover, c)} onClick={() => update({ cover: same(draft.cover, c) ? null : c })} aria-label={t('Use this picture as the cover')}>
+              <button class="cover-pick is-pic" aria-pressed={same(draft.cover, c)} onClick={() => (same(draft.cover, c) ? removeCover() : update({ cover: c }))} aria-label={t('Use this picture as the cover')}>
                 {'photo' in c ? <PhotoImg photo={c.photo} fit={false} /> : <img src={imageSrc(c.image, 'thumb')} alt="" loading="lazy" referrerpolicy="no-referrer" />}
               </button>
             ))}

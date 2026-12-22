@@ -6,6 +6,7 @@ import { ChartCard, CountUp, RevealStack, TipRow, tipProps, useWidth } from '../
 import { PageHead } from '../components/PageHead';
 import { Icon, type UiName } from '../components/icons';
 import { Sky } from '../components/Sky';
+import { StatGhosts } from '../components/StatGhosts';
 import { ChannelsSheet } from '../components/TwitchChannels';
 import { LOCALE, t } from '../lib/i18n';
 import '../styles/stats.css';
@@ -55,7 +56,7 @@ export function Twitch({ query }: { query: URLSearchParams }) {
 
 function PointsPage({ query }: { query: URLSearchParams }) {
   useAccent();
-  const { data, error, loading } = usePoints();
+  const { data, error } = usePoints();
   const pick = query.get('channel');
   const channel = data?.channels.find((c) => c.name === pick) ?? null;
   const at = query.get('at');
@@ -77,6 +78,8 @@ function PointsPage({ query }: { query: URLSearchParams }) {
         <PageHead
           title={t('Channel points')}
           back={() => goBack()}
+          wheel
+          world="fear"
           actions={<button class="icon-btn" onClick={() => setEditing(true)} aria-label={t('Edit channels')} title={t('Edit channels')}><Icon name="pencil" /></button>}
           subtitle={!data ? t('From the points miner') : live.length ? (
             <><span class="tw-live" aria-hidden="true" /> {t('Watching {names} now', { names: live.map((c) => c.name).join(', ') })}</>
@@ -99,12 +102,12 @@ function PointsPage({ query }: { query: URLSearchParams }) {
       {!data ? (
         error ? (
           <div class="empty">
-            <h2 class="title-s">{t('No channel points')}</h2>
+            <h2 class="title-s">{t('Couldn’t load channel points')}</h2>
             <p>{error}</p>
             <button class="btn btn-quiet" onClick={() => loadPoints(true)}><Icon name="refresh" size={18} /> {t('Try again')}</button>
           </div>
         ) : (
-          <p class="empty-note center loading-note">{loading ? t('Loading…') : ''}</p>
+          <StatGhosts top={142} tiles={3} />
         )
       ) : (
         <Board key={channel?.name ?? 'all'} data={data} channel={channel} onPick={select} onEdit={() => setEditing(true)} />
@@ -128,7 +131,7 @@ function Board({ data, channel, onPick, onEdit }: { data: Points; channel: Chann
         <div class="tile-label">{channel ? t('Points on {channel}', { channel: channel.name }) : t('Points on every channel')}</div>
         <div class="hero-row">
           <span class="hero-num"><CountUp value={balance} /></span>
-          <Icon name="brand-twitch" size={26} class="tw-mark" />
+          <Icon name="brand-twitch" size={24} class="tw-mark" />
         </div>
         <Gains change={change} />
       </section>
@@ -195,7 +198,7 @@ function Board({ data, channel, onPick, onEdit }: { data: Points; channel: Chann
               const [name, icon] = reason(r.reason);
               return (
                 <li class="tw-event" style={{ '--k': i }}>
-                  <span class={`tw-ev-ico${r.delta < 0 ? ' down' : ''}`}><Icon name={icon} size={15} stroke={2} /></span>
+                  <span class={`tw-ev-ico${r.delta < 0 ? ' down' : ''}`}><Icon name={icon} size={16} stroke={2} /></span>
                   <span class="tw-ev-text"><b>{name}</b>{!channel && <small>{r.channel}</small>}</span>
                   <span class="tw-ev-num">
                     <b class={r.delta < 0 ? 'down' : 'up'}>{signed(r.delta)}</b>
@@ -251,7 +254,7 @@ function Reasons({ reasons }: { reasons: Record<string, number> }) {
             const [name, icon] = reason(z);
             return (
               <li style={{ '--k': i, '--w': `${(Math.abs(v) / max) * 100}%` }} class={v < 0 ? 'down' : ''}>
-                <span class="tw-bar-label"><Icon name={icon} size={15} stroke={2} /> {name}</span>
+                <span class="tw-bar-label"><Icon name={icon} size={16} stroke={2} /> {name}</span>
                 <span class="tw-bar"><i /></span>
                 <b>{signed(v)}</b>
               </li>

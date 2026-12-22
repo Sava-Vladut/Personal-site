@@ -94,7 +94,7 @@
 .sotd-idea-title { max-width: 100%; font: var(--w-bold) var(--text-s)/1.25 var(--serif); color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* the last two weeks: a little record for each day */
-.sotd-strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; margin-top: 7px; padding-top: 6px; border-top: 1px dashed color-mix(in oklab, var(--c) 30%, var(--line)); }
+.sotd-strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed color-mix(in oklab, var(--c) 30%, var(--line)); }
 .sotd-day { display: grid; justify-items: center; gap: 2px; padding: 1px 0 0; border-radius: var(--r-s); animation: pop-in var(--dur-3) var(--spring) calc(var(--i) * 25ms + 80ms) backwards; }
 .sotd-day small { font-size: var(--text-2xs); line-height: 1; font-weight: var(--w-bold); color: var(--ink-3); }
 .sotd-disc {
@@ -109,6 +109,16 @@
 .sotd-day.is-today .sotd-disc { outline: 2px solid var(--c); outline-offset: 2px; }
 .sotd-day.is-today.has .sotd-disc { animation: turn 6s linear 2; }
 @media (hover: hover) { .sotd-day:hover .sotd-disc { transform: scale(1.15); } }
+
+/* a finger gets the two weeks as two rows of seven, each day big enough to hit */
+@media (pointer: coarse) {
+  .sotd-tools { gap: 4px; }
+  .sotd-tool { position: relative; }
+  .sotd-tool::before { content: ''; position: absolute; inset: -5px -2px; }
+  .sotd-strip { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .sotd-day { padding: 4px 0; }
+  .sotd-disc { max-width: 26px; }
+}
 
 .sotd-picks { margin-top: 10px; }
 .sotd-live { margin-top: 12px; display: grid; gap: 6px; }
