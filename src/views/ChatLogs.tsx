@@ -1,33 +1,31 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { goBack, navigate } from '../lib/router';
-import { addDays, formatDate, keyOf, monthLabel, parseKey, shortDate, timeLabel, todayKey } from '../lib/dates';
-import { cleanLogin, loadEmotes, loadMonth, lookup, recentPairs, rememberPair, search, sourceName, streamsOf, timeIn, unwatch, useLoad, useYearDays, watch, watchList, type Line, type Lookup, type Pair, type Stream, type WatchList } from '../lib/chatlogs';
-import { hours } from '../lib/streamer';
+import { addDays, keyOf, parseKey, shortDate, timeLabel } from '../lib/dates';
+import { cleanLogin, loadEmotes, loadMonth, lookup, recentPairs, rememberPair, search, sourceName, streamsOf, timeIn, unwatch, useChatHistory, useLoad, watch, watchList, type Line, type Lookup, type Pair, type Reading, type Stream, type WatchList } from '../lib/chatlogs';
 import type { Emotes } from '../lib/emotes';
 import { signIn, signOut } from '../lib/auth';
-import { ChartCard, RevealStack, TipRow } from '../components/charts';
-import { CalendarYear } from '../components/CalendarYear';
+import { RevealStack } from '../components/charts';
 import { ChatText } from '../components/ChatText';
 import { PageHead } from '../components/PageHead';
 import { Icon } from '../components/icons';
+import { SearchField } from '../components/SearchField';
 import { Sheet } from '../components/Sheet';
 import { Sky } from '../components/Sky';
 import { StatGhosts } from '../components/StatGhosts';
 import { ChannelNames, CHANNEL_NAMES } from '../components/ChannelNames';
 import { LOCALE, noun, t } from '../lib/i18n';
+import { Activity } from './chatlogs/Activity';
+import { Failed, about, inChat, longDay, monthName, num } from './chatlogs/shared';
 import '../styles/stats.css';
 import '../styles/twitch.css';
 import '../styles/streamer.css';
 import '../styles/chatlogs.css';
 
-const num = (n: number) => n.toLocaleString(LOCALE);
-const monthName = (ym: string) => monthLabel(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1);
-const longDay = (k: string) => formatDate(parseKey(k), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const DAYS_SHOWN = 7;
-/** Time in chat: "3 h 20 min", or "under a minute" for a lone line. */
-const inChat = (ms: number) => (ms < 60_000 ? t('under a minute') : hours(ms));
 /** A stream's span, "18:02–21:40". */
 const span = (s: Stream) => `${timeLabel(s[0])}–${timeLabel(s[1])}`;
+/** When a day's streams were: the one's times, or how many. */
+const when = (list: Stream[]) => (list.length === 1 ? span(list[0]) : `${num(list.length)} ${noun(list.length, 'stream', 'streams')}`);
 
 function useAccent() {
   useLayoutEffect(() => {
@@ -168,12 +166,37 @@ function Report({ d, query, onRecord, onRefresh, refreshing }: { d: Lookup; quer
     navigate(`chatlogs?${q}`, true);
   };
 
+  // a day or a month picked further up brings its lines into view, unless they already are
+  const reads = useRef(false);
+  const read = (o: { year?: number; month?: string; day?: string | null }) => { reads.current = true; set(o); };
+  useEffect(() => {
+    if (!reads.current) return;
+    reads.current = false;
+    const el = document.getElementById('cl-log');
+    const top = el?.getBoundingClientRect().top ?? 0;
+    if (el && (top < 0 || top > innerHeight * 0.5)) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  });
+  const openDay = (k: string) => read({ year: Number(k.slice(0, 4)), month: k.slice(0, 7), day: k });
+
+  const [again, setAgain] = useState(0);
+  const h = useChatHistory(d, year, again);
+  // the days with something in them on either side of the one open
+  const [before, after] = useMemo(() => {
+    if (!day) return [null, null];
+    let a: string | null = null, b: string | null = null;
+    for (const k of Object.keys(h.days)) {
+      if (k < day && (!a || k > a)) a = k;
+      if (k > day && (!b || k < b)) b = k;
+    }
+    return [a, b];
+  }, [h.days, day]);
+
   // the channel's emotes load beside everything else; lines show as words until they're there
   const emotes = useLoad(d.channel.id, () => loadEmotes(d.channel.id)).data;
   const first = d.months[0];
   return (
     <RevealStack>
-      <Banner d={d} onRefresh={onRefresh} refreshing={refreshing} />
+      <Banner d={d} h={h} onRefresh={onRefresh} refreshing={refreshing} />
       {!d.months.length ? (
         <section class="card sr-note">
           <p><b>{t('No logs of {user} in {channel} yet.', { user: d.user.name, channel: d.channel.name })}</b></p>
@@ -190,8 +213,20 @@ function Report({ d, query, onRecord, onRefresh, refreshing }: { d: Lookup; quer
         </section>
       ) : (
         <>
-          <Activity d={d} years={years} day={day} onDay={(k) => set({ year: Number(k.slice(0, 4)), month: k.slice(0, 7), day: k === day ? null : k })} />
-          <Messages key={`${month}|${day}`} d={d} emotes={emotes} month={month} day={day} year={year} onMonth={(m) => set({ year: Number(m.slice(0, 4)), month: m, day: null })} onAll={() => set({ day: null })} />
+          <Activity
+            d={d} h={h} years={years} year={year} month={month} day={day}
+            onYear={(y) => set({ year: y, day: null })}
+            onMonth={(m) => read({ year: Number(m.slice(0, 4)), month: m, day: null })}
+            onDay={(k) => (k === day ? set({ day: null }) : openDay(k))}
+            onRetry={() => setAgain((n) => n + 1)}
+          />
+          <Messages
+            key={`${month}|${day}`}
+            d={d} emotes={emotes} month={month} day={day} year={year} before={before} after={after}
+            onMonth={(m) => set({ year: Number(m.slice(0, 4)), month: m, day: null })}
+            onDay={openDay}
+            onAll={() => set({ day: null })}
+          />
           <p class="sr-small cl-foot">
             {t('Logged since {date}.', { date: monthName(first) })}{' '}
             {!d.recorded && <button class="link small" onClick={onRecord}>{t('Record this channel here too')}</button>}
@@ -202,7 +237,7 @@ function Report({ d, query, onRecord, onRefresh, refreshing }: { d: Lookup; quer
   );
 }
 
-function Banner({ d, onRefresh, refreshing }: { d: Lookup; onRefresh: () => void; refreshing: boolean }) {
+function Banner({ d, h, onRefresh, refreshing }: { d: Lookup; h: Reading; onRefresh: () => void; refreshing: boolean }) {
   const sources = [
     ...d.sources.map((s) => ({ name: s.host, href: `https://${s.host}/?channel=${d.channel.login}&username=${d.user.login}`, n: s.months.length })),
     ...(d.recorded ? [{ name: sourceName('here'), href: null, n: null }] : []),
@@ -211,7 +246,10 @@ function Banner({ d, onRefresh, refreshing }: { d: Lookup; onRefresh: () => void
   return (
     <section class="card sr-banner cl-banner">
       <div class="sr-who">
-        {d.user.logo ? <img class="sr-avatar" src={d.user.logo} width={64} height={64} alt="" /> : <span class="sr-avatar" />}
+        <span class="cl-pair">
+          {d.user.logo ? <img class="sr-avatar" src={d.user.logo} width={64} height={64} alt="" /> : <span class="sr-avatar" />}
+          {d.channel.logo && d.channel.login !== d.user.login && <img class="cl-pair-in" src={d.channel.logo} width={26} height={26} alt="" />}
+        </span>
         <div class="sr-who-text">
           <h2 class="sr-name">{d.user.name}</h2>
           <p class="sr-meta">
@@ -219,16 +257,23 @@ function Banner({ d, onRefresh, refreshing }: { d: Lookup; onRefresh: () => void
             {d.user.banned && <> · <span class="cl-banned">{t('banned from Twitch')}</span></>}
           </p>
         </div>
+        <button class="icon-btn" onClick={() => navigate(`streamer?channel=${d.channel.login}`)} aria-label={t('{name}’s streamer stats', { name: d.channel.name })} title={t('{name}’s streamer stats', { name: d.channel.name })}>
+          <Icon name="chart-bar" />
+        </button>
         <button class="icon-btn" onClick={onRefresh} disabled={refreshing} aria-label={t('Look again')} title={t('Look again')}>
           <Icon name="refresh" />
         </button>
       </div>
-      <div class="sr-life">
-        <div class="sr-life-item"><small>{t('Months')}</small><b>{num(d.months.length)}</b><span>{d.months.length ? `${monthName(d.months[0])} – ${monthName(d.months.at(-1)!)}` : '—'}</span></div>
-        <div class="sr-life-item"><small>{t('Sources')}</small><b>{num(sources.length)}</b><span>{t('of {n} archives asked', { n: 18 })}</span></div>
-      </div>
+      {d.months.length > 0 && (
+        <div class="sr-life" aria-busy={h.waiting.size > 0}>
+          <div class="sr-life-item"><small>{t('Messages')}</small><b>{num(h.all.total)}</b><span>{h.waiting.size ? t('Reading… {done} of {n} months', { done: h.done, n: h.of }) : t('on {n} days', { n: num(h.all.active) })}</span></div>
+          <div class="sr-life-item"><small>{t('In chat')}</small><b>{about(h.all.time)}</b><span>{t('over {n} streams', { n: num(h.all.streams) })}</span></div>
+          <div class="sr-life-item"><small>{t('Since')}</small><b>{monthName(d.months[0])}</b><span>{t('{n} months with messages', { n: num(d.months.length) })}</span></div>
+        </div>
+      )}
       {sources.length > 0 && (
         <div class="cl-sources">
+          <small>{t('Logs from')}</small>
           {sources.map((s) => s.href ? (
             <a class="chip" href={s.href} target="_blank" rel="noopener noreferrer" title={t('Open in {name}', { name: s.name })}>
               {s.name}{s.n ? <small>{num(s.n)}</small> : null}
@@ -240,142 +285,28 @@ function Banner({ d, onRefresh, refreshing }: { d: Lookup; onRefresh: () => void
   );
 }
 
-/* ---------- the year in days, GitHub style ---------- */
-
-/**
- * Every day they wrote, a year to a row like Streamer stats' calendar, newest first. A day opens its lines. The
- * newest year reads its months at once; each older one when it comes near the screen, so a long history doesn't ask
- * for every month at the start.
- */
-function Activity({ d, years, day, onDay }: { d: Lookup; years: number[]; day: string | null; onDay: (k: string) => void }) {
-  return (
-    <ChartCard
-      wide
-      title={t('Activity')}
-      sub={t('Every day they wrote, a year to a row. Pick a day to read it.')}
-      legend={(
-        <p class="cal-key" aria-hidden="true">
-          <span>{t('Less')}</span>
-          {[1, 2, 3, 4, 5].map((l) => <i class={`l${l}`} />)}
-          <span>{t('More')}</span>
-        </p>
-      )}
-    >
-      <div class="cal-years">
-        {years.map((y, i) => <ActivityYear key={y} d={d} year={y} now={i === 0} day={day} onDay={onDay} />)}
-      </div>
-    </ChartCard>
-  );
-}
-
-const NO_MONTHS: string[] = [];
-
-function ActivityYear({ d, year, now, day, onDay }: { d: Lookup; year: number; now: boolean; day: string | null; onDay: (k: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(now || (day?.startsWith(`${year}-`) ?? false));
-  useEffect(() => {
-    if (near) return;
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return setNear(true);
-    const io = new IntersectionObserver((rows) => {
-      if (rows.some((r) => r.isIntersecting)) {
-        setNear(true);
-        io.disconnect();
-      }
-    }, { rootMargin: '400px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [near]);
-  const [again, setAgain] = useState(0);
-  const a = useYearDays(d.channel.login, d.user.login, year, near ? d.months : NO_MONTHS, again);
-  const days = a.days;
-  const logged = useMemo(() => new Set(d.months), [d.months]);
-  const reading = !near || a.waiting.size > 0;
-
-  // five shades by the year's own spread, so a quiet chatter's busy day still looks busy
-  const cuts = useMemo(() => {
-    const v = Object.values(days).filter((n) => n > 0).sort((x, y) => x - y);
-    if (!v.length) return [1, 1, 1, 1];
-    return [0.2, 0.4, 0.6, 0.8].map((q) => v[Math.min(v.length - 1, Math.floor(q * v.length))]);
-  }, [days]);
-  const cls = (k: string) => {
-    const m = k.slice(0, 7);
-    if (logged.has(m) && (!near || a.waiting.has(m))) return 'wait';
-    const n = days[k] ?? 0;
-    return n <= 0 ? 'l0' : `l${1 + cuts.filter((c) => n > c).length}`;
-  };
-
-  const stats = useMemo(() => {
-    const keys = Object.keys(days).filter((k) => days[k] > 0).sort();
-    let best = 0, run = 0, prev = '';
-    for (const k of keys) {
-      run = prev && addDays(prev, 1) === k ? run + 1 : 1;
-      best = Math.max(best, run);
-      prev = k;
-    }
-    const busiest = keys.reduce((b, k) => (days[k] > (days[b] ?? 0) ? k : b), keys[0] ?? '');
-    const longest = a.streams.reduce<Stream | null>((l, s) => (!l || s[1] - s[0] > l[1] - l[0] ? s : l), null);
-    return { active: keys.length, best, busiest, time: timeIn(a.streams), streams: a.streams.length, longest };
-  }, [days, a.streams]);
-
-  return (
-    <div ref={ref} class="cl-year">
-      <CalendarYear
-        year={year}
-        from={`${d.months[0]}-01`}
-        to={todayKey()}
-        cls={cls}
-        label={t('Messages in {year}', { year: String(year) })}
-        note={reading ? (near ? t('Reading… {done} of {n} months', { done: a.done, n: a.of }) : undefined) : `${num(a.total)} ${noun(a.total, 'message', 'messages')}`}
-        picked={day}
-        can={(k) => (days[k] ?? 0) > 0}
-        onPick={onDay}
-        tip={(k) => {
-          const n = days[k] ?? 0;
-          return (
-            <>
-              <div class="tip-title">{longDay(k)}</div>
-              {cls(k) === 'wait' ? <TipRow value="…" label={t('Loading…')} /> : <TipRow value={n ? num(n) : t('none')} label={noun(n, 'message', 'messages')} />}
-              {a.time[k] !== undefined && <TipRow value={inChat(a.time[k])} label={t('in chat')} />}
-            </>
-          );
-        }}
-      />
-      {a.error && <Failed why={a.error} onRetry={() => setAgain((n) => n + 1)} />}
-      {!reading && stats.active > 0 && (
-        <div class="cl-facts">
-          <span><b>{num(stats.active)}</b> {noun(stats.active, 'day', 'days')} {t('with messages')}</span>
-          <span><b>{num(stats.best)}</b> {t('days in a row at most')}</span>
-          {stats.busiest && <span>{t('Busiest: {date}', { date: shortDate(stats.busiest) })} · <b>{num(days[stats.busiest])}</b></span>}
-        </div>
-      )}
-      {!reading && stats.streams > 0 && (
-        <div class="cl-facts cl-time" title={t('From their first message to their last in each stream. Messages more than 3 hours apart are separate streams.')}>
-          <span><Icon name="clock" size={16} /> <b>{inChat(stats.time)}</b> {t('in chat')}</span>
-          <span><b>{num(stats.streams)}</b> {noun(stats.streams, 'stream', 'streams')}</span>
-          <span>{t('{time} a stream on average', { time: inChat(stats.time / stats.streams) })}</span>
-          {stats.longest && stats.longest[1] > stats.longest[0] && (
-            <span>{t('Longest: {date}', { date: shortDate(keyOf(new Date(stats.longest[0]))) })} · <b>{inChat(stats.longest[1] - stats.longest[0])}</b></span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Part of the report didn't load: why, and another go. */
-const Failed = ({ why, onRetry }: { why: string; onRetry: () => void }) => (
-  <div class="empty-note" role="alert">
-    <p>{why}</p>
-    <button class="btn btn-quiet" onClick={onRetry}><Icon name="refresh" size={18} /> {t('Try again')}</button>
-  </div>
-);
-
 /* ---------- the lines ---------- */
 
-function Messages({ d, emotes, month, day, year, onMonth, onAll }: { d: Lookup; emotes: Emotes | null; month: string; day: string | null; year: number; onMonth: (m: string) => void; onAll: () => void }) {
+interface MessagesProps {
+  d: Lookup;
+  emotes: Emotes | null;
+  month: string;
+  day: string | null;
+  year: number;
+  /** the days with something in them on either side of `day` */
+  before: string | null;
+  after: string | null;
+  onMonth: (m: string) => void;
+  onDay: (k: string) => void;
+  onAll: () => void;
+}
+
+function Messages({ d, emotes, month, day, year, before, after, onMonth, onDay, onAll }: MessagesProps) {
   const [again, setAgain] = useState(0);
-  const m = useLoad(month ? `${d.channel.id}|${d.user.id}|${month}|${again}` : null, () => loadMonth(d.channel.login, d.user.login, month));
+  // Look again brings a new `d`, and the month is read again with it
+  const seen = useRef({ d, n: 0 });
+  if (seen.current.d !== d) seen.current = { d, n: seen.current.n + 1 };
+  const m = useLoad(month ? `${d.channel.id}|${d.user.id}|${month}|${again}|${seen.current.n}` : null, () => loadMonth(d.channel.login, d.user.login, month));
   const [typed, setTyped] = useState('');
   const [asked, setAsked] = useState('');
   const found = useLoad(asked ? `${d.channel.id}|${d.user.id}|${year}|${asked}|${again}` : null, () => search(d.channel.login, d.user.login, year, asked));
@@ -397,24 +328,17 @@ function Messages({ d, emotes, month, day, year, onMonth, onAll }: { d: Lookup; 
     for (const list of by.values()) list.sort((a, b) => b.t - a.t);
     return [...by].sort((a, b) => (a[0] < b[0] ? 1 : -1));
   }, [lines, day, asked]);
-  // the month's streams, each on the day it began; a search's lines aren't a stream
-  const streams = useMemo(() => {
-    const by = new Map<string, Stream[]>();
-    if (asked || !m.data) return { all: [] as Stream[], by };
-    const all = streamsOf(m.data.messages.map((x) => x.t));
-    for (const s of all) {
-      const k = keyOf(new Date(s[0]));
-      if (!by.has(k)) by.set(k, []);
-      by.get(k)!.push(s);
-    }
-    return { all, by };
-  }, [m.data, asked]);
-  const shownTime = asked ? null : day ? (streams.by.has(day) ? timeIn(streams.by.get(day)!) : null) : streams.all.length ? timeIn(streams.all) : null;
+  // the month's streams; a search's lines aren't a stream
+  const streams = useMemo(() => (asked || !m.data ? [] : streamsOf(m.data.messages.map((x) => x.t))), [m.data, asked]);
+  const began = (k: string) => streams.filter((s) => keyOf(new Date(s[0])) === k);
+  const mine = day ? began(day) : streams;
+  const shownTime = mine.length ? timeIn(mine) : null;
 
   const submit = (e: Event) => {
     e.preventDefault();
     setAsked(typed.trim());
     setShown(DAYS_SHOWN);
+    (document.activeElement as HTMLElement | null)?.blur(); // puts a phone's keyboard away
   };
   const clear = () => { setTyped(''); setAsked(''); };
   const loading = asked ? found.loading : m.loading;
@@ -422,44 +346,38 @@ function Messages({ d, emotes, month, day, year, onMonth, onAll }: { d: Lookup; 
   const total = asked ? found.data?.messages.length ?? 0 : day ? groups[0]?.[1].length ?? 0 : m.data?.total ?? 0;
 
   return (
-    <section class="card chart-card wide cl-log">
+    <section class="card chart-card wide cl-log" id="cl-log">
       <header class="chart-head cl-log-head">
         <div>
           <h3 class="chart-title">{asked ? t('“{q}” in {year}', { q: asked, year }) : day ? longDay(day) : month ? monthName(month) : t('Messages')}</h3>
           <p class="chart-sub">
             {loading && !lines ? t('Loading…') : `${num(total)} ${noun(total, 'message', 'messages')}`}
-            {lines && shownTime !== null ? ` · ${t('{time} in chat', { time: inChat(shownTime) })}` : ''}
+            {lines && shownTime !== null ? ` · ${day ? `${when(mine)} · ` : ''}${t('{time} in chat', { time: inChat(shownTime) })}` : ''}
             {asked && found.data?.more ? ` · ${t('the newest {n}', { n: num(500) })}` : ''}
             {!asked && m.data && m.data.total > m.data.messages.length ? ` · ${t('the newest {n}', { n: num(m.data.messages.length) })}` : ''}
           </p>
         </div>
-        {!asked && (
-          <div class="cl-month-nav">
+        {!asked && (day ? (
+          <div class="cl-step">
+            <button class="icon-btn small" disabled={!before} onClick={() => before && onDay(before)} aria-label={t('Earlier day')} title={before ? longDay(before) : undefined}><Icon name="chevron-left" size={18} /></button>
+            <button class="icon-btn small" disabled={!after} onClick={() => after && onDay(after)} aria-label={t('Later day')} title={after ? longDay(after) : undefined}><Icon name="chevron-right" size={18} /></button>
+          </div>
+        ) : (
+          <div class="cl-step">
             <button class="icon-btn small" disabled={!prev} onClick={() => prev && onMonth(prev)} aria-label={t('Earlier month')} title={prev ? monthName(prev) : undefined}><Icon name="chevron-left" size={18} /></button>
             <button class="icon-btn small" disabled={!next} onClick={() => next && onMonth(next)} aria-label={t('Later month')} title={next ? monthName(next) : undefined}><Icon name="chevron-right" size={18} /></button>
           </div>
-        )}
+        ))}
       </header>
       <form class="cl-search" onSubmit={submit} role="search">
-        <label class="search">
-          <Icon name="search" size={18} />
-          <input
-            type="search"
-            value={typed}
-            onInput={(e) => { setTyped(e.currentTarget.value); if (!e.currentTarget.value) setAsked(''); }}
-            placeholder={t('Search their messages in {year}', { year })}
-            aria-label={t('Search their messages in {year}', { year })}
-            autocomplete="off"
-            enterKeyHint="search"
-          />
-        </label>
+        <SearchField
+          value={typed}
+          onInput={(v) => { setTyped(v); if (!v) setAsked(''); }}
+          label={t('Search their messages in {year}', { year })}
+          onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && submit(e)}
+        />
+        {day && !asked && <button type="button" class="chip" onClick={onAll}><Icon name="x" size={14} /> {t('Show all of {month}', { month: monthName(month) })}</button>}
       </form>
-      {((asked && groups.length > 0) || (day && !asked)) && (
-        <div class="chips cl-filters">
-          {asked && <button class="chip" onClick={clear}><Icon name="x" size={14} /> {t('Clear search')}</button>}
-          {day && !asked && <button class="chip" onClick={onAll}><Icon name="x" size={14} /> {t('Show all of {month}', { month: monthName(month) })}</button>}
-        </div>
-      )}
       {error ? (
         <Failed why={error} onRetry={() => setAgain((n) => n + 1)} />
       ) : !lines ? (
@@ -472,28 +390,7 @@ function Messages({ d, emotes, month, day, year, onMonth, onAll }: { d: Lookup; 
       ) : (
         <div class={loading ? 'sr-stale' : ''}>
           {groups.slice(0, shown).map(([k, list]) => (
-            <div class="cl-day" key={k}>
-              <h4 class="cl-day-head">
-                {longDay(k)} <small>{num(list.length)}</small>
-                {!asked && streams.by.has(k) && (
-                  <small class="cl-day-time" title={t('Time in chat: from their first message to their last in each stream')}>
-                    {streams.by.get(k)!.map(span).join(', ')} · {inChat(timeIn(streams.by.get(k)!))}
-                  </small>
-                )}
-              </h4>
-              <ol class="cl-lines">
-                {list.map((x) => (
-                  <li class={`cl-line k-${x.k}`}>
-                    <time dateTime={new Date(x.t).toISOString()}>{timeLabel(x.t)}</time>
-                    {x.k === 'ban' ? (
-                      <span class="cl-text">{x.m.startsWith('timed out') ? t('Timed out for {n}', { n: x.m.replace(/^timed out for /, '') }) : t('Banned')}</span>
-                    ) : (
-                      <span class="cl-text">{x.k === 'me' || x.k === 'sub' ? <i><ChatText text={x.m} own={x.e} emotes={emotes} /></i> : <ChatText text={x.m} own={x.e} emotes={emotes} />}</span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <Day key={k} k={k} list={list} streams={streams} emotes={emotes} find={asked} alone={!!day && !asked} onOpen={onDay} />
           ))}
           {groups.length > shown && (
             <button class="btn btn-quiet cl-more" onClick={() => setShown(shown + DAYS_SHOWN)}>
@@ -506,6 +403,56 @@ function Messages({ d, emotes, month, day, year, onMonth, onAll }: { d: Lookup; 
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * One day: its date, a line of its 24 hours with the time they were in chat filled in, and what they wrote, newest on
+ * top. A day with several streams has each one's times over its lines; the same minute isn't said twice.
+ */
+function Day({ k, list, streams, emotes, find, alone, onOpen }: { k: string; list: Line[]; streams: Stream[]; emotes: Emotes | null; find: string; alone: boolean; onOpen: (k: string) => void }) {
+  const from = parseKey(k).getTime(), to = parseKey(addDays(k, 1)).getTime();
+  // a stream past midnight is drawn on both days, and counts on the one it began, as in the calendar
+  const here = streams.filter((s) => s[1] >= from && s[0] < to);
+  const mine = here.filter((s) => s[0] >= from);
+  const pc = (ms: number) => (Math.min(Math.max(ms - from, 0), to - from) / (to - from)) * 100;
+  const streamOf = (ms: number) => here.find((s) => ms >= s[0] && ms <= s[1]);
+  return (
+    <div class="cl-day">
+      {/* a day on its own is already named over the card */}
+      {!alone && (
+        <h4 class="cl-day-head">
+          <button class="cl-day-open" onClick={() => onOpen(k)} title={t('Open this day')}>{longDay(k)}</button>
+          <small>{num(list.length)} {noun(list.length, 'message', 'messages')}</small>
+          {mine.length > 0 && <small class="cl-day-time" title={t('Time in chat: from their first message to their last in each stream')}>{when(mine)} · <b>{inChat(timeIn(mine))}</b></small>}
+        </h4>
+      )}
+      {here.length > 0 && (
+        <div class="cl-track" aria-hidden="true">
+          {here.map((s) => <i style={{ left: `${pc(s[0])}%`, right: `${100 - pc(s[1])}%` }} />)}
+        </div>
+      )}
+      {alone && here.length > 0 && <div class="cl-hours" aria-hidden="true">{[0, 6, 12, 18, 24].map((x) => <span>{String(x).padStart(2, '0')}:00</span>)}</div>}
+      <ol class="cl-lines">
+        {list.map((x, i) => {
+          const at = timeLabel(x.t), s = here.length > 1 ? streamOf(x.t) : undefined;
+          const starts = s && (i === 0 || streamOf(list[i - 1].t) !== s);
+          return (
+            <>
+              {starts && <li class="cl-stream"><Icon name="clock" size={14} /> {span(s)} · {inChat(s[1] - s[0])}</li>}
+              <li class={`cl-line k-${x.k}${!starts && i > 0 && timeLabel(list[i - 1].t) === at ? ' same' : ''}`}>
+                <time dateTime={new Date(x.t).toISOString()}>{at}</time>
+                {x.k === 'ban' ? (
+                  <span class="cl-text">{x.m.startsWith('timed out') ? t('Timed out for {n}', { n: x.m.replace(/^timed out for /, '') }) : t('Banned')}</span>
+                ) : (
+                  <span class="cl-text">{x.k === 'me' || x.k === 'sub' ? <i><ChatText text={x.m} own={x.e} emotes={emotes} find={find} /></i> : <ChatText text={x.m} own={x.e} emotes={emotes} find={find} />}</span>
+                )}
+              </li>
+            </>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

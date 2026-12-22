@@ -1297,6 +1297,25 @@ test('a chat log lookup and the last two months read are kept a couple of minute
   assert.match(asked[5], /fresh=1/);
 });
 
+test('chat history: days on a month’s edge add up, a stream over New Year is one, and only the top days get the full shade', async () => {
+  const { historyOf, shadesOf, shadeOf } = await load('src/lib/chatlogs.ts', { 'preact/hooks': {}, './dates': await load('src/lib/dates.ts', {}) });
+  const at = (...a) => new Date(...a).getTime();
+  const h = historyOf([
+    { month: '2025-01', days: { '2024-12-31': 2, '2025-01-01': 4 }, total: 6, streams: [[at(2025, 0, 1, 0, 30), at(2025, 0, 1, 1, 0), 4]] },
+    { month: '2024-12', days: { '2024-12-30': 1, '2024-12-31': 5 }, total: 6, streams: [[at(2024, 11, 31, 22, 0), at(2025, 0, 1, 0, 0), 5]] },
+  ]);
+  assert.equal(h.days['2024-12-31'], 7);
+  assert.equal(h.months['2024-12'], 8);
+  assert.deepEqual([h.all.total, h.all.active, h.all.row, h.all.streams, h.all.time], [12, 3, 3, 1, 3 * 3_600_000]);
+  assert.deepEqual([h.years.get(2024).row, h.years.get(2025).row], [2, 1], 'a year’s run starts with the year');
+  assert.deepEqual([h.years.get(2024).streams, h.years.get(2025).streams, h.years.get(2024).busiest], [1, 0, '2024-12-31']);
+  const v = Array.from({ length: 100 }, (_, i) => i + 1), cuts = shadesOf(v);
+  const n = (l) => v.filter((x) => shadeOf(x, cuts) === l).length;
+  assert.ok(n(5) <= 10 && n(1) >= 30, `${[1, 2, 3, 4, 5].map(n)}`);
+  assert.equal(shadeOf(0, cuts), 0);
+  assert.deepEqual([shadeOf(1, shadesOf([1, 1, 1])), shadeOf(1, shadesOf([]))], [1, 1]);
+});
+
 test('a GitHub request that stalls gives up with a timeout, once, instead of spinning', async () => {
   let calls = 0, signal;
   const { getGhRepo } = await load('src/lib/github.ts', { './retry': await load('src/lib/retry.ts', {}, { navigator: { onLine: true }, setTimeout: (fn) => setImmediate(fn) }) }, {

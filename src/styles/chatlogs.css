@@ -2,7 +2,8 @@
    Chat logs (views/ChatLogs.tsx): one Twitch user's lines in one channel's chat, in Twitch's purple (--accent).
    Builds on stats.css (chart cards, heat cells) and twitch.css (the edit list); the person's card keeps its sr-*
    class names but is styled here, so Streamer stats can change its own look without taking this card's along.
-   The page reads top down: who, the year in days (GitHub style), then the lines of a month, a day or a search.
+   The page reads top down: who, with everything they wrote summed up; a year in days (GitHub style) over every year by
+   month; then the lines of a month, a day or a search.
    ============================================================ */
 
 /* ---------- the header: a channel and a user ---------- */
@@ -41,41 +42,122 @@
 .cl-banner .sr-life-item > span { font-size: var(--text-s); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .cl-banned { color: var(--danger); }
-.cl-sources { display: flex; flex-wrap: wrap; gap: 6px; }
+/* the channel's own picture, in the corner of the person's */
+.cl-pair { position: relative; flex: none; display: flex; }
+.cl-pair-in {
+  position: absolute; right: -6px; bottom: -4px; width: 26px; height: 26px; border-radius: 50%; object-fit: cover;
+  background: var(--surface-2); box-shadow: 0 0 0 2px var(--surface);
+}
+.cl-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cl-sources > small { margin-right: 4px; font-size: var(--text-s); color: var(--ink-3); }
 .cl-sources .chip { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-m); }
 .cl-sources .chip small { font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .cl-foot { text-align: center; }
 
-/* ---------- the year in days ---------- */
+/* ---------- stepping through years, months and days ---------- */
 
-/* the calendar itself is components/CalendarYear.tsx (.cal-* in stats.css); each year with its figures under it */
-.cl-year + .cl-year { padding-top: 6px; border-top: 1px solid var(--line); }
-.cl-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: var(--text-m); color: var(--ink-2); }
-.cl-facts b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.cl-facts.cl-time { margin-top: 6px; }
-.cl-time span:first-child { display: inline-flex; align-items: center; gap: 4px; }
-.cl-time svg { color: var(--accent); }
-.cl-day-head .cl-day-time { margin-left: auto; text-align: right; }
+.cl-step { flex: none; display: flex; align-items: center; gap: 4px; }
+.cl-step .icon-btn { margin: 0; }
+.cl-step b { min-width: 4ch; text-align: center; font-size: var(--text-base); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+
+/* ---------- a year in days (views/chatlogs/Activity.tsx) ---------- */
+
+/* the calendar itself is components/CalendarYear.tsx (.cal-* in stats.css) */
+.cl-activity { container-type: inline-size; }
+/* the year's two big figures, with the shades' key at the end of the line */
+.cl-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 22px; margin: 10px 0 14px; }
+.cl-sum p { font-size: var(--text-m); color: var(--ink-3); }
+.cl-sum b { margin-right: 2px; font-size: var(--text-2xl); font-weight: var(--w-bold); line-height: 1.25; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cl-key { margin-left: auto; flex-wrap: nowrap; }
+.cl-key span:first-child { margin-right: 2px; }
+.cl-key span:last-child { margin-left: 2px; }
+.cl-key i { width: 12px; height: 12px; border-radius: var(--r-xs); }
+
+.cl-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; margin: 16px 0 0; }
+.cl-facts > div { min-width: 0; }
+.cl-facts dt { font-size: var(--text-s); color: var(--ink-3); }
+.cl-facts dd { margin: 2px 0 0; font-size: var(--text-base); font-weight: var(--w-bold); color: var(--ink); font-variant-numeric: tabular-nums; }
+.cl-facts dd small { margin-left: 4px; font-size: var(--text-s); font-weight: var(--w-regular); color: var(--ink-3); white-space: nowrap; }
+/* the two that are a day open it */
+.cl-facts button { position: relative; text-align: left; font-weight: inherit; }
+.cl-facts button::before { content: ''; position: absolute; inset: -24px -8px -6px; }
+.cl-facts button small { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+@media (hover: hover) { .cl-facts button:hover small { color: var(--ink); text-decoration-color: currentColor; } }
+@container (min-width: 480px) { .cl-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 860px) { .cl-facts { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ---------- every year by month ---------- */
+
+.cl-years { width: 100%; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); border-collapse: separate; border-spacing: 3px; table-layout: fixed; font-size: var(--text-m); font-variant-numeric: tabular-nums; }
+.cl-years :is(th, td) { padding: 0; }
+.cl-years thead th { padding-bottom: 2px; font-size: var(--text-xs); font-weight: var(--w-medium); color: var(--ink-3); text-align: center; }
+.cl-years thead th:first-child { width: 58px; }
+.cl-years :is(td, thead th).n { width: 84px; text-align: right; white-space: nowrap; }
+.cl-years td.n { color: var(--ink-2); }
+.cl-years tr.on td.n { color: var(--ink); font-weight: var(--w-bold); }
+.cl-years tbody th { text-align: left; }
+.cl-years tbody th button { height: 32px; padding: 0 10px; margin-left: -3px; border-radius: var(--r-s); font-weight: var(--w-medium); color: var(--ink-2); transition: background-color var(--dur-1), color var(--dur-1); }
+.cl-years tbody th button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); font-weight: var(--w-bold); }
+@media (hover: hover) { .cl-years tbody th button:not([aria-pressed='true']):hover { background: var(--surface-2); color: var(--ink); } }
+/* a softer ramp than the days': its numbers are written on it, and ink reads on every step in both themes */
+.cl-m { display: flex; align-items: center; justify-content: center; width: 100%; height: 32px; border-radius: var(--r-xs); background: var(--c, var(--surface-2)); color: var(--ink); font-size: var(--text-s); font-weight: var(--w-medium); transition: background-color var(--dur-3) var(--ease), box-shadow var(--dur-1); }
+.cl-m.none { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.cl-m.wait { opacity: 0.5; }
+.cl-m.m0 { color: var(--ink-3); }
+.cl-m.m1 { --c: color-mix(in oklab, var(--accent) 12%, var(--surface-2)); }
+.cl-m.m2 { --c: color-mix(in oklab, var(--accent) 22%, var(--surface-2)); }
+.cl-m.m3 { --c: color-mix(in oklab, var(--accent) 33%, var(--surface-2)); }
+.cl-m.m4 { --c: color-mix(in oklab, var(--accent) 44%, var(--surface-2)); }
+.cl-m.m5 { --c: color-mix(in oklab, var(--accent) 56%, var(--surface-2)); }
+button.cl-m[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ink); }
+@media (hover: hover) { button.cl-m:not([aria-pressed='true']):hover { box-shadow: inset 0 0 0 1.5px var(--ink-3); } }
+.cl-m-short, .cl-word { display: none; }
+.cl-how { margin: 12px 0 0; }
+
+/* little room: a year's name and totals on a line over its twelve months, which then stay wide enough to tap */
+@container (max-width: 719.98px) {
+  .cl-years, .cl-years :is(thead, tbody) { display: block; }
+  .cl-years tr { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; align-items: center; }
+  .cl-years tbody tr { margin-top: 10px; }
+  .cl-years thead tr > :is(:first-child, .n) { display: none; }
+  .cl-years tbody th { grid-area: 1 / 1 / 2 / 4; }
+  .cl-years td.n { grid-area: 1 / 4 / 2 / 9; width: auto; font-size: var(--text-s); }
+  .cl-years td.n:last-child { grid-area: 1 / 9 / 2 / 13; }
+  .cl-years td:not(.n) { grid-row: 2; }
+  .cl-years tbody th button { height: 28px; margin-left: 0; }
+  .cl-m-long, .cl-m > span { display: none; }
+  .cl-m-short, .cl-word { display: inline; }
+}
 
 /* ---------- the lines ---------- */
 
+.cl-log { scroll-margin-top: calc(var(--safe-t) + 12px); }
 .cl-log-head { align-items: flex-start; }
-.cl-month-nav { display: flex; gap: 8px; flex: none; }
-.cl-search { margin-bottom: 10px; }
-.cl-search .search { margin: 0; }
-.cl-filters { margin: 0 0 10px; }
-.cl-filters .chip { display: inline-flex; align-items: center; gap: 6px; }
+.cl-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 14px; }
+.cl-search .search { flex: 1 1 240px; min-width: 0; margin: 0; }
 .cl-ghosts { display: grid; gap: 10px; padding: 4px 0; }
 .cl-ghosts .ghost { height: 14px; }
-.cl-day + .cl-day { margin-top: 16px; }
-.cl-day-head {
-  display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
-  font-size: var(--text-m); font-weight: var(--w-medium); color: var(--ink-2);
-}
-.cl-day-head small { font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.cl-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.cl-line { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; font-size: var(--text-base); line-height: 1.45; }
+.cl-day + .cl-day { margin-top: 22px; }
+.cl-day-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 6px; font-size: var(--text-base); font-weight: var(--w-bold); color: var(--ink); }
+.cl-day-head small { font-size: var(--text-s); font-weight: var(--w-regular); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cl-day-head small b { font-weight: var(--w-medium); color: var(--ink-2); }
+.cl-day-head .cl-day-time { margin-left: auto; }
+.cl-day-open { font-weight: inherit; text-align: left; }
+@media (hover: hover) { .cl-day-open:hover { text-decoration: underline; text-underline-offset: 3px; } }
+/* the day's 24 hours, the time they were in chat filled in */
+.cl-track { position: relative; height: 4px; margin-bottom: 8px; border-radius: var(--r-2xs); overflow: hidden; background: var(--surface-2); }
+.cl-track i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: var(--r-2xs); background: var(--accent); }
+.cl-hours { display: flex; justify-content: space-between; margin: -4px 0 10px; font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cl-lines { list-style: none; margin: 0 -8px; padding: 0; display: grid; }
+.cl-stream { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px; font-size: var(--text-s); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cl-stream svg { color: var(--accent); }
+.cl-stream:not(:first-child) { margin-top: 8px; border-top: 1px solid var(--line); }
+.cl-line { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: var(--r-s); font-size: var(--text-base); line-height: 1.45; }
 .cl-line time { font-size: var(--text-s); color: var(--ink-3); font-variant-numeric: tabular-nums; padding-top: 2px; }
+/* several lines in one minute say it once; pointing at one brings its time back */
+.cl-line.same time { opacity: 0; }
+@media (hover: hover) { .cl-line:hover { background: var(--surface-2); } .cl-line:hover time { opacity: 1; } }
+.cl-hit { padding: 0 1px; border-radius: var(--r-2xs); background: color-mix(in oklab, var(--accent) 32%, var(--surface)); color: var(--ink); }
 .cl-text { overflow-wrap: anywhere; color: var(--ink); }
 .cl-line.k-ban .cl-text, .cl-line.k-sub .cl-text { color: var(--ink-3); }
 /* emotes are taller than the text; the negative margin lets them overhang the line instead of stretching it */

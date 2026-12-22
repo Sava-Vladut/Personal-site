@@ -11,6 +11,21 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.226.0',
+    date: '2026-12-22',
+    changes: [
+      'Chat logs: Activity is redrawn. One large GitHub-style year at a time, the year’s messages and hours in chat in big figures, and the rest in one tidy row.',
+      'Chat logs: every year is under it month by month, so years compare at a glance and any month opens with a tap.',
+      'Chat logs: only the busiest days get the brightest shade, and pointing at a shade says how many messages it stands for.',
+      'Chat logs: on a phone the calendar splits into two half-years, with days big enough to tap.',
+      'Chat logs: the top card adds up all years: messages, hours in chat, days and streams.',
+      'Chat logs: each day shows when they were in chat along its 24 hours, and a day with several streams is split by stream.',
+      'Chat logs: arrows step from one day with messages to the next, and the busiest day and longest stream open with a tap.',
+      'Chat logs: a search marks the words it found, and a day’s name opens that whole day.',
+      'Chat logs: Look again now also updates the calendar and the messages.',
+    ],
+  },
+  {
     version: '1.225.1',
     date: '2026-12-22',
     changes: [

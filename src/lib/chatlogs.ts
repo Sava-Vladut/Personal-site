@@ -1,8 +1,8 @@
 // Chat logs (views/ChatLogs.tsx): what one Twitch user wrote in one channel's chat, from server/chatlogs.js, which
 // reads the public log archives, the last day of chat, and the channels recorded on this server.
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Emotes } from './emotes';
-import { keyOf } from './dates';
+import { addDays, diffDays, keyOf } from './dates';
 import { t } from './i18n';
 
 export interface TwitchUser { login: string; id: string; name: string; logo: string | null; banned: boolean; color: string | null }
@@ -133,58 +133,114 @@ export function loadEmotes(channelId: string): Promise<Emotes> {
   return p;
 }
 
-export interface YearDays {
-  /** each day (YYYY-MM-DD) of the year with how many lines, from the months that have arrived so far */
-  days: Record<string, number>;
+/** What someone wrote in a year, or in all of them, from the months that have arrived so far. */
+export interface Sum {
   total: number;
-  /** the streams they wrote in this year, oldest first, each on the day (in this time zone) it began */
-  streams: Stream[];
-  /** time in chat (ms) each day, by the streams that began on it */
+  /** days with something in them, and the most of them in a row */
+  active: number;
+  row: number;
+  busiest: string | null;
+  /** streams they wrote in, by the day (in this time zone) they began, the time in chat over them (ms), and the longest */
+  streams: number;
+  time: number;
+  longest: Stream | null;
+}
+export interface ChatHistory {
+  /** each day (YYYY-MM-DD) with how many lines, and the time in chat (ms) of the streams that began on it */
+  days: Record<string, number>;
   time: Record<string, number>;
-  /** months of the year still being read, as YYYY-MM */
+  /** each month (YYYY-MM) with how many lines */
+  months: Record<string, number>;
+  years: Map<number, Sum>;
+  all: Sum;
+}
+
+const nothing = (): Sum => ({ total: 0, active: 0, row: 0, busiest: null, streams: 0, time: 0, longest: null });
+
+/** Some months' days as one history. A month's lines can fall on its neighbour's first or last day in the viewer's time zone, so the days add up. */
+export function historyOf(got: Days[]): ChatHistory {
+  const days: Record<string, number> = {}, time: Record<string, number> = {}, months: Record<string, number> = {};
+  const years = new Map<number, Sum>(), all = nothing();
+  const sums = (k: string) => {
+    const y = Number(k.slice(0, 4));
+    if (!years.has(y)) years.set(y, nothing());
+    return [years.get(y)!, all];
+  };
+  for (const d of got) for (const [k, n] of Object.entries(d.days)) if (n > 0) days[k] = (days[k] ?? 0) + n;
+  let run = 0, before = '';
+  for (const k of Object.keys(days).sort()) {
+    const n = days[k];
+    run = before && addDays(before, 1) === k ? run + 1 : 1;
+    before = k;
+    months[k.slice(0, 7)] = (months[k.slice(0, 7)] ?? 0) + n;
+    for (const s of sums(k)) {
+      s.total += n;
+      s.active++;
+      // a year's own run starts on its 1 January at the earliest
+      s.row = Math.max(s.row, s === all ? run : Math.min(run, dayOfYear(k)));
+      if (!s.busiest || n > days[s.busiest]) s.busiest = k;
+    }
+  }
+  for (const x of joinStreams(got.map((d) => d.streams ?? []))) {
+    const k = keyOf(new Date(x[0]));
+    time[k] = (time[k] ?? 0) + x[1] - x[0];
+    for (const s of sums(k)) {
+      s.streams++;
+      s.time += x[1] - x[0];
+      if (!s.longest || x[1] - x[0] > s.longest[1] - s.longest[0]) s.longest = x;
+    }
+  }
+  return { days, time, months, years, all };
+}
+const dayOfYear = (k: string) => diffDays(`${k.slice(0, 4)}-01-01`, k) + 1;
+
+/** Where the shades change, by the values' own spread: about a third get the palest and only the top few the full colour, so a busy day stands out. */
+export function shadesOf(values: number[]): number[] {
+  const v = values.filter((n) => n > 0).sort((a, b) => a - b);
+  return v.length ? [0.3, 0.6, 0.8, 0.93].map((q) => v[Math.min(v.length - 1, Math.floor(q * v.length))]) : [1, 1, 1, 1];
+}
+/** 0 (nothing) … 5 (most). */
+export const shadeOf = (n: number, cuts: number[]) => (n <= 0 ? 0 : 1 + cuts.filter((c) => n > c).length);
+
+export interface Reading extends ChatHistory {
+  /** months still being read, as YYYY-MM */
   waiting: Set<string>;
   done: number;
   of: number;
   error: string | null;
 }
 
-/** A year in days. Its months are all asked at once, the newest first, and each fills in as it arrives; changing `again` asks once more. */
-export function useYearDays(channel: string, user: string, year: number, all: string[], again = 0): YearDays {
-  const want = useMemo(() => all.filter((m) => m.startsWith(`${year}-`)).reverse(), [all, year]);
-  const key = `${channel}|${user}|${year}|${want.join()}|${again}`;
-  const [got, setGot] = useState<{ key: string; by: Record<string, Days>; failed: string[]; error: string | null }>({ key, by: {}, failed: [], error: null });
+/** Months read at once: a year's worth. */
+const AT_ONCE = 12;
+
+/**
+ * Every month of a lookup in days: the year being looked at first, then the rest from the newest, a year's worth at a
+ * time, each filling in as it arrives. A new lookup of the same pair (Look again), or changing `again`, reads them once
+ * more with what's already here still showing.
+ */
+export function useChatHistory(look: Lookup, year: number, again = 0): Reading {
+  const [got, setGot] = useState<{ by: Record<string, Days>; failed: string[]; error: string | null }>({ by: {}, failed: [], error: null });
+  const first = useRef(year);
+  first.current = year;
   useEffect(() => {
     let live = true;
-    setGot({ key, by: {}, failed: [], error: null });
-    for (const m of want) {
-      loadDays(channel, user, m).then(
-        (d) => live && setGot((g) => (g.key === key ? { ...g, by: { ...g.by, [m]: d } } : g)),
-        (e: Error) => live && setGot((g) => (g.key === key ? { ...g, failed: [...g.failed, m], error: g.error ?? e.message } : g)),
-      );
-    }
+    const left = [...look.months].reverse();
+    setGot((g) => (g.error ? { ...g, failed: [], error: null } : g));
+    const next = () => {
+      if (!live || !left.length) return;
+      const [m] = left.splice(Math.max(0, left.findIndex((x) => x.startsWith(`${first.current}-`))), 1);
+      loadDays(look.channel.login, look.user.login, m).then(
+        (d) => live && setGot((g) => ({ ...g, by: { ...g.by, [m]: d } })),
+        (e: Error) => live && setGot((g) => ({ ...g, failed: [...g.failed, m], error: g.error ?? e.message })),
+      ).then(next);
+    };
+    for (let i = 0; i < AT_ONCE; i++) next();
     return () => { live = false; };
-  }, [key]);
+  }, [look, again]);
   return useMemo(() => {
-    const here = got.key === key ? got : { by: {} as Record<string, Days>, failed: [] as string[], error: null };
-    const out: Record<string, number> = {};
-    let total = 0;
-    // a month's lines can fall on its neighbour's first or last day in the viewer's time zone, so the days add up
-    for (const d of Object.values(here.by)) {
-      for (const [k, n] of Object.entries(d.days)) {
-        if (!k.startsWith(`${year}-`)) continue;
-        out[k] = (out[k] ?? 0) + n;
-        total += n;
-      }
-    }
-    const streams = joinStreams(Object.values(here.by).map((d) => d.streams ?? [])).filter((s) => keyOf(new Date(s[0])).startsWith(`${year}-`));
-    const time: Record<string, number> = {};
-    for (const [a, b] of streams) {
-      const k = keyOf(new Date(a));
-      time[k] = (time[k] ?? 0) + b - a;
-    }
-    const waiting = new Set(want.filter((m) => !(m in here.by) && !here.failed.includes(m)));
-    return { days: out, total, streams, time, waiting, done: want.length - waiting.size, of: want.length, error: here.error };
-  }, [got, key]);
+    const waiting = new Set(look.months.filter((m) => !(m in got.by) && !got.failed.includes(m)));
+    return { ...historyOf(Object.values(got.by)), waiting, done: look.months.length - waiting.size, of: look.months.length, error: got.error };
+  }, [got, look]);
 }
 
 export type Got<T> = { data: T | null; error: string | null; loading: boolean };
