@@ -1,4 +1,4 @@
-/* Watch live (views/Watch.tsx). Without a channel: the sky, a channel box, a note. With one, only the video and its
+/* Watch live (views/Watch.tsx). Without a channel: the sky, a channel box, the feed (views/watch/Feed.tsx). With one, only the video and its
    chat (components/LiveChat.tsx), filling the screen: stacked on a phone held upright, side by side when the screen is
    wider than tall. Everything else is on the video (buttons that fade after a few seconds) and in its menu. Without
    the chat, the video has the whole screen. */
@@ -7,6 +7,43 @@
 @media (max-width: 559.98px) {
   .wt-find .btn { grid-column: auto; }
 }
+
+/* ---------- the feed: a card for each followed channel that's live, then the offline ones ---------- */
+
+.wt-feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 20px 12px; }
+.wt-card { display: grid; align-content: start; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.wt-still { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--r-m); overflow: hidden; background: var(--surface-2); }
+.wt-still img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale var(--dur-3) var(--ease-emph); }
+@media (hover: hover) { .wt-card:hover .wt-still img { scale: 1.03; } }
+.wt-tag {
+  position: absolute; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
+  border-radius: var(--r-pill); background: rgb(0 0 0 / 0.65); color: #fff; font-size: var(--text-s); font-variant-numeric: tabular-nums;
+}
+.wt-tag-l { left: 8px; }
+.wt-tag-r { right: 8px; }
+.wt-who { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.wt-avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--surface-2); color: var(--ink-3); font-weight: var(--w-medium); }
+.wt-what { flex: 1; display: grid; gap: 2px; min-width: 0; font-size: var(--text-m); color: var(--ink-2); }
+.wt-what strong { font-size: var(--text-base); font-weight: var(--w-medium); color: var(--ink); }
+.wt-what strong, .wt-game, .wt-off-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-title { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wt-game { font-size: var(--text-s); color: var(--ink-3); }
+.wt-count { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.wt-g1 { width: 45%; height: 16px; }
+.wt-g2 { width: 80%; height: 14px; }
+
+.wt-off { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
+.wt-off-row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: var(--h-m); color: var(--ink-2); font-size: var(--text-m); text-decoration: none; }
+.wt-off-row .wt-avatar { width: 28px; height: 28px; font-size: var(--text-s); }
+.wt-off-row img { filter: grayscale(1); opacity: 0.75; }
+@media (hover: hover) { .wt-off-row:hover { color: var(--ink); } }
+.wt-all { margin-top: 12px; }
+
+.wt-connect { display: grid; justify-items: start; gap: 14px; padding: 14px 16px; }
+.wt-connect h2 { font: var(--w-medium) var(--text-l)/1.25 var(--serif); }
+.wt-connect p { margin-top: 4px; font-size: var(--text-m); color: var(--ink-2); }
+.wt-stale { margin-bottom: 12px; font-size: var(--text-s); color: var(--ink-3); }
+.wt-account { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; font-size: var(--text-s); color: var(--ink-3); }
 
 /* ---------- the screen ---------- */
 

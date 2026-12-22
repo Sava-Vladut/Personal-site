@@ -93,6 +93,7 @@ and a link to its source page, shown when you open it.
 
 Spotify settings are described in `.env.example`.
 GitHub login needs a GitHub OAuth App (Settings → Developer settings → OAuth Apps) with callback URL `<PUBLIC_URL>/api/github/callback`; put its keys in `.env` as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+Watch live's feed of followed channels needs a Twitch app (dev.twitch.tv/console → Register Your Application, client type Confidential) with redirect URL `<PUBLIC_URL>/api/follows/callback`; put its keys in `.env` as `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`.
 Streamer stats reads each channel's streams back to 2015 from SullyGnome, with its owner's permission: one request at a time, a year that's over read once and kept with the channel, the running year looked at again at most every 3 hours.
 
 ## Deploying

@@ -11,6 +11,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.227.0',
+    date: '2026-12-22',
+    changes: [
+      'Watch live is now a feed: connect Twitch and every channel you follow that’s live shows as a card, with its picture, title, game, viewers and how long it’s been on, most watched first. It keeps itself up to date.',
+      'The channels you follow that are offline are listed under it; tap one to see what it streams and when.',
+      'While you watch, “Another channel” in the player’s settings offers who else you follow is live.',
+    ],
+  },
+  {
     version: '1.226.1',
     date: '2026-12-22',
     changes: [

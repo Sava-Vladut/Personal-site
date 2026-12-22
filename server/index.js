@@ -22,7 +22,8 @@
 //  • chat logs: one Twitch user's chat in one channel (server/chatlogs.js), from the public log archives, plus the
 //    channels the admin has recorded here (CHATLOGS_DIR) by an anonymous chat connection.
 //  • saved TikToks: /api/tiktok/* is passed on to the tiktok container (TIKTOK_URL), for the admin only (server/tiktok.js)
-//  • watching a live Twitch stream: /api/watch/* hands out its playlists (server/watch.js)
+//  • watching a live Twitch stream: /api/watch/* hands out its playlists (server/watch.js), and /api/follows signs in
+//    with Twitch to say which of the channels you follow are live (server/follows.js)
 //  • Card Wars player stats: passed on from the game's PvP relay (CARDWARS_STATS_URL), which only the server can reach.
 //  • push-up counter: hands out MediaPipe's pose model and its WebAssembly runtime, fetched once and kept in data/pose (server/pose.js).
 import http from 'node:http';
@@ -47,6 +48,7 @@ import { createChatLogs } from './chatlogs.js';
 import { createTiktokProxy } from './tiktok.js';
 import { createTwitchHandler } from './twitch.js';
 import { createWatchHandler } from './watch.js';
+import { createFollows } from './follows.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 loadEnv(join(ROOT, '.env'));
@@ -1020,6 +1022,10 @@ const chatLogs = createChatLogs({ directory: CHATLOGS_DIR, isAdmin, record: !!TW
 chatLogs.start().catch((e) => console.warn(`Chat logs: ${e.message}`));
 // Saved TikToks: the viewer and downloader in their own container, for the admin only
 const watch = createWatchHandler();
+const follows = createFollows({
+  id: process.env.TWITCH_CLIENT_ID, secret: process.env.TWITCH_CLIENT_SECRET, site: PUBLIC_URL,
+  accounts, seal, unseal, cookies, cookie, sameState, redirect, log: signInLog,
+});
 const tiktok = createTiktokProxy({ target: process.env.TIKTOK_URL || 'http://tiktok:8777', isAdmin });
 
 /* ---------------- Card Wars player stats ---------------- */
@@ -1072,6 +1078,7 @@ async function api(req, res, url) {
     if (p === '/api/cardwars/stats') return await cardWarsStats(req, res);
     if (p === '/api/tiktok' || p.startsWith('/api/tiktok/')) return await tiktok(req, res, url);
     if (p.startsWith('/api/watch/')) return await watch(req, res, p, url);
+    if (p === '/api/follows' || p.startsWith('/api/follows/')) return await follows.api(req, res, p, url);
     throw new HttpError(404, 'Not found');
   } finally {
     // A refresh can rotate its token even when the following API call fails.
@@ -1113,6 +1120,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
     console.log(`My Mind → ${PUBLIC_URL}  (listening on :${PORT})`);
     console.log(ghConfigured() ? `GitHub: configured · callback URL ${GH_REDIRECT}` : 'GitHub: login off (set GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET in .env)');
+    console.log(follows.configured ? `Twitch: configured · callback URL ${follows.callback}` : 'Twitch: login off (set TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET in .env)');
     console.log(spConfigured() ? `Spotify: configured · redirect URI ${SP_REDIRECT}` : 'Spotify: links only (set SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET in .env to search and browse playlists)');
   });
 
