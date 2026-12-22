@@ -124,7 +124,8 @@ button.cl-m[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ink); }
   .cl-years tbody tr { margin-top: 10px; }
   .cl-years thead tr > :is(:first-child, .n) { display: none; }
   .cl-years tbody th { grid-area: 1 / 1 / 2 / 4; }
-  .cl-years td.n { grid-area: 1 / 4 / 2 / 9; width: auto; font-size: var(--text-s); }
+  .cl-years :is(td, thead th).n { width: auto; }
+  .cl-years td.n { grid-area: 1 / 4 / 2 / 9; font-size: var(--text-s); }
   .cl-years td.n:last-child { grid-area: 1 / 9 / 2 / 13; }
   .cl-years td:not(.n) { grid-row: 2; }
   .cl-years tbody th button { height: 28px; margin-left: 0; }
