@@ -1,78 +1,79 @@
-import { useEffect, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
 import { Icon } from '../../components/icons';
 import { LoadError } from '../../components/LoadError';
-import { connectTwitch, disconnectTwitch, loadFollows, useFollows, type Followed, type LiveChannel } from '../../lib/follows';
+import { ago } from '../../lib/github';
 import { LOCALE, t } from '../../lib/i18n';
-import { toast } from '../../lib/store';
+import { loadFeed, useFeed, type FeedChannel, type OnNow } from '../../lib/liveNow';
 import { hours } from '../../lib/streamer';
 
-/** How many offline channels show before "Show all". */
-const SOME = 24;
-
-/** Every channel you follow on Twitch: a card for each that's live, most watched first, then the ones that aren't. */
+/** The streamers you look up and the miner's channels: a banner for each that's live, saying what's going on, then the rest. */
 export function Feed() {
-  const { data, error } = useFollows();
-  // back from Twitch: only a sign-in that didn't happen is worth a word; the address loses its ?twitch= either way
-  useEffect(() => {
-    const r = new URLSearchParams(location.hash.split('?')[1]).get('twitch');
-    if (!r) return;
-    if (r !== 'connected') toast(r === 'cancelled' ? t('Twitch login cancelled') : t('Couldn’t connect Twitch — try again'));
-    history.replaceState(history.state, '', '#/watch');
-  }, []);
-
-  if (!data) return error ? <LoadError text={error} onRetry={() => void loadFollows()} /> : <Ghosts />;
-  if (!data.configured) return <p class="empty-note center fade-arrive-soft">{t('Twitch login isn’t set up on this server.')}</p>;
-  if (!data.connected) {
+  const { data, error } = useFeed();
+  if (!data) return error ? <LoadError text={error} onRetry={() => void loadFeed()} /> : <Ghosts />;
+  if (!data.length) {
     return (
-      <section class="card wt-connect fade-arrive-soft">
+      <section class="card wt-none fade-arrive-soft">
         <div>
-          <h2>{data.expired ? t('Twitch signed you out') : t('See who’s live')}</h2>
-          <p>{t('Connect Twitch to see every channel you follow that’s live now. It can only read the list of channels you follow.')}</p>
+          <h2>{t('No streamers here yet')}</h2>
+          <p>{t('Look a channel up in Streamer stats and it shows here, with what’s on whenever it’s live.')}</p>
         </div>
-        <button class="btn btn-primary" onClick={connectTwitch}><Icon name="brand-twitch" size={18} /> {t('Connect Twitch')}</button>
+        <a class="btn btn-primary" href="#/streamer"><Icon name="brand-twitch" size={18} /> {t('Streamer stats')}</a>
       </section>
     );
   }
-
-  const live = data.live ?? [], offline = data.offline ?? [];
-  const disconnect = () => disconnectTwitch().then(() => toast(t('Twitch disconnected')), (e: Error) => toast(e.message));
+  const live = data.filter((c) => c.stream), offline = data.filter((c) => !c.stream);
   return (
     <div class="fade-arrive-soft">
       {error && <p class="wt-stale" role="status">{t('This may be a little old: {reason}', { reason: error })}</p>}
       <section aria-labelledby="wt-live">
         <h2 class="section-title" id="wt-live">{t('Live now')}{live.length > 0 && <span class="wt-count">{live.length}</span>}</h2>
-        {live.length > 0 ? <div class="wt-feed">{live.map((c) => <Card key={c.login} c={c} />)}</div>
-          : <p class="empty-note">{offline.length ? t('Nobody you follow is live right now.') : t('You don’t follow anyone on Twitch yet.')}</p>}
+        {live.length ? <div class="wt-bans">{live.map((c, i) => <Banner key={c.login} c={c} s={c.stream!} lead={!i} />)}</div>
+          : <p class="empty-note">{t('None of your streamers are live right now.')}</p>}
       </section>
-      {offline.length > 0 && <Offline channels={offline} />}
-      <p class="wt-account">
-        {t('Connected as {name}', { name: data.user || 'Twitch' })}
-        <button class="btn btn-quiet btn-s" onClick={disconnect}>{t('Disconnect')}</button>
-      </p>
+      {offline.length > 0 && (
+        <section class="section" aria-labelledby="wt-off">
+          <h2 class="section-title" id="wt-off">{t('Offline')}<span class="wt-count">{offline.length}</span></h2>
+          <div class="wt-offs">{offline.map((c) => <Offline key={c.login} c={c} />)}</div>
+        </section>
+      )}
     </div>
   );
 }
 
-function Avatar({ c }: { c: Followed }) {
+const tint = (c: FeedChannel) => (c.color ? { '--c': c.color } : {}) as JSX.CSSProperties;
+
+function Avatar({ c }: { c: FeedChannel }) {
   return c.avatar
     ? <img class="wt-avatar" src={c.avatar} alt="" width={40} height={40} loading="lazy" decoding="async" />
     : <span class="wt-avatar" aria-hidden="true">{c.name.slice(0, 1).toUpperCase()}</span>;
 }
 
-function Card({ c }: { c: LiveChannel }) {
+/** The stream's latest picture, edge to edge, and over it who it is, the title, the game with how long it's been on, and what came before. */
+function Banner({ c, s, lead }: { c: FeedChannel; s: OnNow; lead: boolean }) {
+  // Twitch takes a new picture every few minutes at the same address: the address changes with them
+  const still = (w: number, h: number) => s.still && `${s.still.replace('1280x720', `${w}x${h}`)}?t=${Math.floor(Date.now() / 300_000)}`;
   return (
-    <a class="wt-card" href={`#/watch?channel=${c.login}`}>
-      <span class="wt-still">
-        {c.still && <img src={c.still} alt="" width={440} height={248} loading="lazy" decoding="async" />}
-        <span class="wt-tag wt-tag-l"><span class="wt-dot" aria-hidden="true" /> {t('{n} watching', { n: c.viewers.toLocaleString(LOCALE) })}</span>
-        {c.since && <span class="wt-tag wt-tag-r" title={t('Live for {time}', { time: hours(Date.now() - c.since) })}>{hours(Date.now() - c.since)}</span>}
+    <a class="wt-ban" style={tint(c)} data-lead={lead ? '' : undefined} href={`#/watch?channel=${c.login}`}>
+      {s.still && (
+        <img
+          class="wt-ban-pic" src={still(1280, 720)!} srcset={`${still(640, 360)} 640w, ${still(1280, 720)} 1280w`}
+          sizes={lead ? '(min-width: 760px) 1000px, 100vw' : '(min-width: 760px) 500px, 100vw'} alt="" decoding="async" loading={lead ? undefined : 'lazy'}
+        />
+      )}
+      <span class="wt-ban-top">
+        <span class="wt-tag"><span class="wt-dot" aria-hidden="true" /> {t('{n} watching', { n: s.viewers.toLocaleString(LOCALE) })}</span>
+        <span class="wt-tag">{t('Live for {time}', { time: hours(Date.now() - s.since) })}</span>
       </span>
-      <span class="wt-who">
-        <Avatar c={c} />
-        <span class="wt-what">
-          <strong>{c.name}</strong>
-          {c.title && <span class="wt-title" title={c.title}>{c.title}</span>}
-          {c.game && <span class="wt-game">{c.game}</span>}
+      <span class="wt-ban-in">
+        {s.box && <img class="wt-box" src={s.box.replace(/-\d+x\d+(\.\w+)$/, '-144x192$1')} alt="" width={72} height={96} decoding="async" />}
+        <span class="wt-ban-what">
+          <span class="wt-ban-who"><Avatar c={c} /><strong>{c.name}</strong></span>
+          {s.title && <span class="wt-ban-title" title={s.title}>{s.title}</span>}
+          <span class="wt-ban-game">
+            <b>{s.game ?? t('No category')}</b>
+            {s.gameSince && s.game && <> · {t('for {time}', { time: hours(Date.now() - s.gameSince) })}</>}
+          </span>
+          {s.before.length > 0 && <span class="wt-ban-before">{t('Earlier: {games}', { games: s.before.join(', ') })}</span>}
         </span>
       </span>
     </a>
@@ -80,30 +81,22 @@ function Card({ c }: { c: LiveChannel }) {
 }
 
 /** Nothing to watch, so these open what the channel streams and when. */
-function Offline({ channels }: { channels: Followed[] }) {
-  const [all, setAll] = useState(false);
+function Offline({ c }: { c: FeedChannel }) {
   return (
-    <section class="section" aria-labelledby="wt-off">
-      <h2 class="section-title" id="wt-off">{t('Offline')}<span class="wt-count">{channels.length}</span></h2>
-      <div class="wt-off">
-        {(all ? channels : channels.slice(0, SOME)).map((c) => (
-          <a key={c.login} class="wt-off-row" href={`#/streamer?channel=${c.login}`}><Avatar c={c} /><span>{c.name}</span></a>
-        ))}
-      </div>
-      {channels.length > SOME && (
-        <button class="btn btn-quiet wt-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer') : t('Show all {n}', { n: channels.length })}</button>
-      )}
-    </section>
+    <a class="wt-off-ban" style={tint(c)} href={`#/streamer?channel=${c.login}`}>
+      {c.banner && <img class="wt-ban-pic" src={c.banner} alt="" loading="lazy" decoding="async" />}
+      <Avatar c={c} />
+      <span class="wt-off-what">
+        <strong>{c.name}</strong>
+        {c.last && <span>{t('Last live {when}', { when: ago(new Date(c.last.at).toISOString()) })}{c.last.game && ` · ${c.last.game}`}</span>}
+        {c.last?.title && <span title={c.last.title}>{c.last.title}</span>}
+      </span>
+    </a>
   );
 }
 
 const Ghosts = () => (
-  <div class="wt-feed" aria-hidden="true">
-    {[0, 1, 2].map((i) => (
-      <div key={i} class="wt-card">
-        <span class="wt-still ghost" />
-        <span class="wt-who"><span class="wt-avatar ghost" /><span class="wt-what"><span class="ghost wt-g1" /><span class="ghost wt-g2" /></span></span>
-      </div>
-    ))}
+  <div class="wt-bans" aria-hidden="true">
+    <span class="wt-ban ghost" data-lead="" /><span class="wt-ban ghost" /><span class="wt-ban ghost" />
   </div>
 );

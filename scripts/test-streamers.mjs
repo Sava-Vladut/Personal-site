@@ -187,6 +187,52 @@ test('the recorder samples the tracked channels, keeps them on disk and matches 
   assert.deepEqual(list.body.channels, [{ login: 'alpha', name: 'Alpha', live: { game: 'GTA V', viewers: 700 }, mining: true }]);
 });
 
+test('what channels are doing right now: the stream, how long the game’s been on and what came before; the last one when offline', async () => {
+  const dir = join(root, 'now');
+  let t = now, asked = 0, on = CHAT;
+  const since = now - 5 * MIN;
+  const h = createStreamerHandler({
+    directory: dir, channelsFile, now: () => t,
+    fetch: async (url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (query.includes('previewImageURL')) asked++;
+      const users = variables.logins.filter((l) => l !== 'ghost').map((l) => ({
+        id: l, login: l, displayName: l.toUpperCase(), profileImageURL: 'https://example.test/a.png', bannerImageURL: null, primaryColorHex: l === 'alpha' ? 'FA2929' : null, followers: { totalCount: 1 },
+        lastBroadcast: { startedAt: iso(now - DAY), title: 'Bye', game: RPG },
+        stream: l === 'alpha' ? { id: 's9', type: 'live', createdAt: iso(since), title: ' Hi ', viewersCount: 10, previewImageURL: 'https://example.test/s-1280x720.jpg', game: on } : null,
+      }));
+      return { ok: true, status: 200, json: async () => ({ data: { users } }) };
+    },
+  });
+  const ask = async (q) => {
+    let body;
+    await h.api({ method: 'GET' }, { writeHead() {}, end: (b) => (body = JSON.parse(b)) }, '/api/streamers', new URL(`http://x/api/streamers?now=1${q}`));
+    return body.channels;
+  };
+  await h.poll();
+  t += HOUR;
+  on = GTA;
+  // the game changed since the recorder last looked: when isn't known yet, but what was on before is
+  let [alpha] = await ask('');
+  assert.deepEqual([alpha.stream.game, alpha.stream.gameSince, alpha.stream.before], ['GTA V', null, ['Just Chatting']]);
+  await h.poll();
+  t += 10 * MIN;
+  const [a, beta, ...rest] = await ask('&also=beta,ghost');
+  assert.deepEqual(rest, [], 'a channel Twitch doesn’t know is left out');
+  assert.deepEqual(a, {
+    login: 'alpha', mining: true, name: 'ALPHA', avatar: 'https://example.test/a.png', banner: null, color: '#FA2929', last: null,
+    stream: { title: 'Hi', game: 'GTA V', box: GTA.boxArtURL, viewers: 10, since, still: 'https://example.test/s-1280x720.jpg', gameSince: now + HOUR, before: ['Just Chatting'] },
+  });
+  assert.equal(beta.stream, null);
+  assert.deepEqual(beta.last, { at: now - DAY, title: 'Bye', game: 'Some RPG' });
+  const n = asked;
+  await ask('&also=beta');
+  assert.equal(asked, n, 'kept for a moment');
+  t += MIN;
+  await ask('&also=beta');
+  assert.equal(asked, n + 1, 'then both are asked for at once');
+});
+
 test('Twitch’s hiccups are asked again, and chapters that won’t come fall back to the VOD’s game', async () => {
   clock = now + 30 * MIN;
   twitch.failVideos = 1;

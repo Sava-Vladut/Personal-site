@@ -86,7 +86,7 @@ export interface Streamer {
 }
 export interface Choice { login: string; name: string; live: { game: string | null; viewers: number } | null; mining: boolean }
 
-async function get<T>(path: string): Promise<T> {
+export async function get<T>(path: string): Promise<T> {
   let r: Response;
   try {
     r = await fetch(path, { signal: AbortSignal.timeout(30_000) });

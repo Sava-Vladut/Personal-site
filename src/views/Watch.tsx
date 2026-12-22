@@ -12,7 +12,6 @@ import { LiveChat } from '../components/LiveChat';
 import { channelInfo, type ChannelInfo } from '../lib/twitchChat';
 import { hours, useChoices } from '../lib/streamer';
 import { rememberWatched, watched } from '../lib/channels';
-import { followedLive, useFollows } from '../lib/follows';
 import { useMinerShown } from '../lib/twitch';
 import { Feed } from './watch/Feed';
 import '../styles/stats.css';
@@ -185,8 +184,8 @@ export function Watch({ query }: { query: URLSearchParams }) {
       <div class="page stats-page tw-page sr-page cl-page">
         <div class="journal-top stats-top" style={{ '--sky': 'var(--emo-fear)' }}>
           <Sky world="fear" letters="live" />
-          <PageHead title={t('Watch live')} back={() => goBack()} wheel world="fear" subtitle={t('Who you follow on Twitch that’s live now')} />
-          <FeedFind recent={recent} go={go} />
+          <PageHead title={t('Watch live')} back={() => goBack()} wheel world="fear" subtitle={t('What your streamers are up to right now')} />
+          <Find channel="" recent={[]} go={go} />
         </div>
         <Feed />
       </div>
@@ -223,19 +222,12 @@ export function Watch({ query }: { query: URLSearchParams }) {
   );
 }
 
-/** The channel box over the feed; the channels watched lately only while there's no feed to pick from. */
-function FeedFind({ recent, go }: { recent: string[]; go: (c: string) => void }) {
-  const { data } = useFollows();
-  return <Find channel="" recent={data && !data.connected ? recent : []} go={go} />;
-}
-
-/** The channel box, and channels to pick from: the ones watched lately, and in the video's menu who's live too. */
-function Find({ channel, recent, go, focus }: { channel: string; recent: string[]; go: (c: string) => void; focus?: boolean }) {
+/** The channel box; in the video's menu also channels to pick from, `others`: your streamers who are live, then the ones watched lately. */
+function Find({ channel, recent, go, others }: { channel: string; recent: string[]; go: (c: string) => void; others?: boolean }) {
   // who of them is live, as far as Streamer stats' list of channels knows
-  const live = new Set([...followedLive(), ...(useChoices(0, !!useMinerShown()).data?.filter((c) => c.live).map((c) => c.login) ?? [])]);
+  const live = new Set(useChoices(0, !!useMinerShown()).data?.filter((c) => c.live).map((c) => c.login));
+  const picks = others ? [...new Set([...live, ...recent])] : recent;
   const [typed, setTyped] = useState(channel);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (focus) input.current?.focus(); }, []);
   const submit = (e: Event) => {
     e.preventDefault();
     const c = cleanLogin(typed);
@@ -247,7 +239,6 @@ function Find({ channel, recent, go, focus }: { channel: string; recent: string[
         <label class="search">
           <Icon name="brand-twitch" size={18} />
           <input
-            ref={input}
             value={typed}
             onInput={(e) => setTyped(e.currentTarget.value)}
             placeholder={t('Channel')}
@@ -262,9 +253,9 @@ function Find({ channel, recent, go, focus }: { channel: string; recent: string[
         <ChannelNames />
         <button class="btn btn-primary" disabled={!cleanLogin(typed)}>{t('Watch')}</button>
       </form>
-      {recent.length > 0 && (
+      {picks.length > 0 && (
         <div class="chips filters scroll-x" role="toolbar" aria-label={t('Recent channels')}>
-          {recent.map((c) => <button class="chip" aria-pressed={c === channel} onClick={() => go(c)}>{live.has(c) && <span class="tw-live" aria-label={t('live')} />}{c}</button>)}
+          {picks.map((c) => <button class="chip" aria-pressed={c === channel} onClick={() => go(c)}>{live.has(c) && <span class="tw-live" aria-label={t('live')} />}{c}</button>)}
         </div>
       )}
     </>
@@ -625,7 +616,7 @@ function Menu(p: {
 
         <div class="wt-menu-group">
           <p class="wt-menu-label">{t('Another channel')}</p>
-          <Find channel={p.login} recent={[...new Set([...followedLive().slice(0, 12), ...p.recent])]} go={p.go} />
+          <Find channel={p.login} recent={p.recent} others go={p.go} />
         </div>
         <div class="wt-menu-links">
           <button class="wt-menu-link" onClick={() => navigate(`streamer?channel=${p.login}`)}>{t('Streamer stats')} <Icon name="chevron-right" size={14} /></button>

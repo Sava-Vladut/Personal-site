@@ -11,6 +11,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.228.0',
+    date: '2026-12-22',
+    changes: [
+      'Watch live now shows the streamers you looked up in Streamer stats and the channels being mined, with nothing to connect. Connecting Twitch is gone.',
+      'Everyone who’s live gets a big banner: the stream’s latest picture in the channel’s own colour, with the title, the game and how long it’s been on, what they played earlier, viewers and time live.',
+      'Whoever’s offline shows under it with their own banner, when they were last live and what they were doing.',
+    ],
+  },
+  {
     version: '1.227.0',
     date: '2026-12-22',
     changes: [

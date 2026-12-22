@@ -8,42 +8,76 @@
   .wt-find .btn { grid-column: auto; }
 }
 
-/* ---------- the feed: a card for each followed channel that's live, then the offline ones ---------- */
+/* ---------- the feed: a banner for each streamer that's live, then a strip for each that isn't ---------- */
 
-.wt-feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 20px 12px; }
-.wt-card { display: grid; align-content: start; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
-.wt-still { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--r-m); overflow: hidden; background: var(--surface-2); }
-.wt-still img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale var(--dur-3) var(--ease-emph); }
-@media (hover: hover) { .wt-card:hover .wt-still img { scale: 1.03; } }
-.wt-tag {
-  position: absolute; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
-  border-radius: var(--r-pill); background: rgb(0 0 0 / 0.65); color: #fff; font-size: var(--text-s); font-variant-numeric: tabular-nums;
+/* Both are pictures with white words over them, on a shade of the channel's own colour (--c), alike in both themes. */
+.wt-ban, .wt-off-ban {
+  --c: var(--accent); --shade: color-mix(in oklab, var(--c) 24%, #07070b);
+  position: relative; isolation: isolate; display: flex; min-width: 0; width: 100%; overflow: hidden;
+  background: var(--shade); color: #fff; text-decoration: none;
 }
-.wt-tag-l { left: 8px; }
-.wt-tag-r { right: 8px; }
-.wt-who { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.wt-avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--surface-2); color: var(--ink-3); font-weight: var(--w-medium); }
-.wt-what { flex: 1; display: grid; gap: 2px; min-width: 0; font-size: var(--text-m); color: var(--ink-2); }
-.wt-what strong { font-size: var(--text-base); font-weight: var(--w-medium); color: var(--ink); }
-.wt-what strong, .wt-game, .wt-off-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wt-title { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.wt-game { font-size: var(--text-s); color: var(--ink-3); }
+.wt-ban-pic { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: scale var(--dur-5) var(--ease-emph); }
+@media (hover: hover) { :is(.wt-ban, .wt-off-ban):hover .wt-ban-pic { scale: 1.04; } }
+
+.wt-bans { display: grid; gap: 14px; }
+.wt-ban {
+  flex-direction: column; justify-content: space-between; gap: 40px; aspect-ratio: 16 / 9; min-height: 264px; padding: 12px;
+  border-radius: var(--r-l); box-shadow: 0 20px 40px -26px var(--c);
+}
+.wt-ban::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background:
+    linear-gradient(0deg, var(--shade), color-mix(in oklab, var(--shade) 84%, transparent) 42%, transparent 82%),
+    linear-gradient(180deg, rgb(0 0 0 / 0.4), transparent 30%);
+}
+.wt-ban.ghost { background: var(--surface-2); box-shadow: none; }
+.wt-ban.ghost::before { content: none; }
+.wt-ban-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.wt-tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+  border-radius: var(--r-pill); background: rgb(0 0 0 / 0.6); font-size: var(--text-s); font-variant-numeric: tabular-nums;
+}
+.wt-ban-in { display: flex; align-items: flex-end; gap: 14px; min-width: 0; text-shadow: 0 1px 3px rgb(0 0 0 / 0.55); }
+.wt-box { flex: none; width: 72px; height: 96px; border-radius: var(--r-s); object-fit: cover; box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); }
+.wt-ban-what { flex: 1; display: grid; gap: 4px; min-width: 0; font-size: var(--text-m); }
+.wt-ban-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--text-base); }
+.wt-ban-who .wt-avatar { width: 28px; height: 28px; font-size: var(--text-s); box-shadow: 0 0 0 2px var(--c); }
+.wt-ban-who strong, .wt-off-what strong { font-weight: var(--w-medium); }
+.wt-ban-title {
+  overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  font: var(--w-medium) var(--text-l)/1.25 var(--serif);
+}
+.wt-ban-game b { font-weight: var(--w-bold); }
+.wt-ban-before { color: rgb(255 255 255 / 0.78); font-size: var(--text-s); }
+:is(.wt-ban-who strong, .wt-ban-before, .wt-off-what > *) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--surface-2); color: var(--ink-3); font-weight: var(--w-medium); text-shadow: none; }
+
+/* wide: the most watched one across the page, the others two by two (one left over takes the whole row) */
+@media (min-width: 760px) {
+  .wt-bans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wt-ban[data-lead], .wt-ban:last-child:nth-child(even) { grid-column: 1 / -1; aspect-ratio: 5 / 2; padding: 18px; }
+  .wt-ban[data-lead] { max-height: 460px; }
+  .wt-ban[data-lead] .wt-ban-in { gap: 20px; }
+  .wt-ban[data-lead] .wt-box { width: 108px; height: 144px; }
+  .wt-ban[data-lead] .wt-ban-title { max-width: 32em; font-size: var(--text-2xl); }
+  .wt-ban[data-lead] .wt-ban-what { gap: 6px; font-size: var(--text-base); }
+}
+
+.wt-offs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; }
+.wt-off-ban { align-items: center; gap: 12px; min-height: 84px; padding: 12px 14px; border-radius: var(--r-m); }
+.wt-off-ban .wt-ban-pic { filter: saturate(0.6); }
+.wt-off-ban::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, var(--shade) 30%, color-mix(in oklab, var(--shade) 72%, transparent));
+}
+.wt-off-what { flex: 1; display: grid; gap: 2px; min-width: 0; font-size: var(--text-s); color: rgb(255 255 255 / 0.82); }
+.wt-off-what strong { font-size: var(--text-base); color: #fff; }
+
 .wt-count { color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.wt-g1 { width: 45%; height: 16px; }
-.wt-g2 { width: 80%; height: 14px; }
-
-.wt-off { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
-.wt-off-row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: var(--h-m); color: var(--ink-2); font-size: var(--text-m); text-decoration: none; }
-.wt-off-row .wt-avatar { width: 28px; height: 28px; font-size: var(--text-s); }
-.wt-off-row img { filter: grayscale(1); opacity: 0.75; }
-@media (hover: hover) { .wt-off-row:hover { color: var(--ink); } }
-.wt-all { margin-top: 12px; }
-
-.wt-connect { display: grid; justify-items: start; gap: 14px; padding: 14px 16px; }
-.wt-connect h2 { font: var(--w-medium) var(--text-l)/1.25 var(--serif); }
-.wt-connect p { margin-top: 4px; font-size: var(--text-m); color: var(--ink-2); }
+.wt-none { display: grid; justify-items: start; gap: 14px; padding: 14px 16px; }
+.wt-none h2 { font: var(--w-medium) var(--text-l)/1.25 var(--serif); }
+.wt-none p { margin-top: 4px; font-size: var(--text-m); color: var(--ink-2); }
 .wt-stale { margin-bottom: 12px; font-size: var(--text-s); color: var(--ink-3); }
-.wt-account { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; font-size: var(--text-s); color: var(--ink-3); }
 
 /* ---------- the screen ---------- */
 

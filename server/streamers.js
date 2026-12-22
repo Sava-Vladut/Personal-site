@@ -30,6 +30,7 @@ const REPORT_MS = 3 * MIN;     // a channel's report is worked out again after t
 const STALE_MS = 30 * MIN;     // until then, the last one is answered at once while the next is worked out
 const TRACKER_MS = 60 * MIN;
 const LOOKUPS_PER_MIN = 30;    // fresh reports (each a few calls to Twitch) the whole server makes in a minute
+const NOW_MS = 45_000;         // what a channel is doing right now is asked again after this
 const SAME_STREAM = 20 * MIN;  // a VOD and a recorded stream that start this close are the same broadcast
 const CURVE = 48;              // points in a stream's viewer line
 
@@ -50,6 +51,11 @@ const CHANNEL = `query($login: String!) { user(login: $login) {
 } }`;
 const USERS = `query($logins: [String!]) { users(logins: $logins) {
   id login displayName followers { totalCount } stream { id type createdAt title viewersCount ${GAME} }
+} }`;
+const NOW = `query($logins: [String!]) { users(logins: $logins) {
+  login displayName profileImageURL(width: 70) bannerImageURL primaryColorHex
+  lastBroadcast { startedAt title game { displayName } }
+  stream { id type createdAt title viewersCount previewImageURL(width: 1280, height: 720) ${GAME} }
 } }`;
 const chaptersQuery = (ids) => `query { ${ids.map((id, i) => `v${i}: video(id: ${JSON.stringify(id)}) { id moments(momentRequestType: VIDEO_CHAPTER_MARKERS, types: [GAME_CHANGE], first: 50) { edges { node { positionMilliseconds durationMilliseconds details { ... on GameChangeMomentDetails { ${GAME} } } } } } }`).join(' ')} }`;
 
@@ -180,6 +186,22 @@ function segmentsOfSamples(r) {
 }
 
 /**
+ * What a live stream has played, from what the recorder saw of it: when the game on now came on (null when that isn't
+ * known: the recorder came late, or the game changed since its last look) and the games before it, newest first.
+ */
+function playedSoFar(store, stream) {
+  const r = store?.streams.find((x) => x.id === stream.id);
+  if (!r?.s.length) return { gameSince: null, before: [] };
+  const segs = segmentsOfSamples(r);
+  const now = stream.game?.id ?? '';
+  const last = segs.at(-1);
+  const fromStart = r.s[0][0] - r.start < SAME_STREAM;
+  const gameSince = last[0] === now && (segs.length > 1 || fromStart) ? r.start + last[1] : null;
+  const before = [...new Set(segs.map((s) => s[0]).reverse())].filter((g) => g && g !== now && store.games[g]);
+  return { gameSince, before: before.slice(0, 3).map((g) => store.games[g][0]) };
+}
+
+/**
  * A recorded stream's viewers: its average, peak and a line of at most CURVE points, [minutes from the start, viewers,
  * followers then] (the followers only where they were recorded with the samples), and its title changes.
  */
@@ -239,6 +261,7 @@ export function createStreamerHandler({ directory, channelsFile, sullyGnome = nu
   const live = new Map();     // login → what the recorder last saw it streaming
   const reports = new Map();  // login → { at, data: the last report, pending: the one being worked out }
   const tracker = new Map();  // login → { at, value }
+  const nows = new Map();     // login → { at, value }: what a channel is doing right now
   let lookups = [];           // when fresh reports were started, for the rate limit
   let timer = null;
 
@@ -559,6 +582,52 @@ export function createStreamerHandler({ directory, channelsFile, sullyGnome = nu
     return { channels };
   }
 
+  /** What channels are doing right now, asked of Twitch at most every NOW_MS: login → its stream, or its last one. */
+  async function doing(logins) {
+    const t = now();
+    const todo = logins.filter((l) => !(t - nows.get(l)?.at < NOW_MS));
+    for (let i = 0; i < todo.length; i += 50) {
+      const chunk = todo.slice(i, i + 50);
+      lookups = lookups.filter((at) => t - at < MIN);
+      if (lookups.length >= LOOKUPS_PER_MIN) throw new HttpError(429, 'Too many channels looked up at once. Try again in a minute.');
+      lookups.push(t);
+      const users = (await gql({ query: NOW, variables: { logins: chunk } }, 2))?.data?.users;
+      if (!Array.isArray(users)) throw new HttpError(502, 'Twitch didn’t answer. Try again in a minute.');
+      const by = new Map(users.filter(Boolean).map((u) => [String(u.login).toLowerCase(), u]));
+      for (const login of chunk) {
+        const u = by.get(login);
+        nows.delete(login); // the ones asked for lately go last
+        nows.set(login, { at: t, value: u ? await nowOf(login, u, t) : null });
+      }
+    }
+    const out = new Map(logins.map((l) => [l, nows.get(l)?.value ?? null]));
+    while (nows.size > 300) nows.delete(nows.keys().next().value);
+    return out;
+  }
+
+  async function nowOf(login, u, t) {
+    const s = u.stream, on = !!liveOf(u), last = u.lastBroadcast;
+    const store = on && (stores.has(login) || seenAt.has(login)) ? await load(login) : null;
+    return {
+      name: u.displayName || login,
+      avatar: u.profileImageURL || null,
+      banner: u.bannerImageURL || null,
+      color: /^[0-9a-f]{6}$/i.test(u.primaryColorHex ?? '') ? `#${u.primaryColorHex}` : null,
+      stream: on ? {
+        title: String(s.title ?? '').trim(), game: s.game?.displayName ?? null, box: s.game?.boxArtURL ?? null,
+        viewers: s.viewersCount | 0, since: Date.parse(s.createdAt) || t, still: s.previewImageURL || null, ...playedSoFar(store, s),
+      } : null,
+      last: !on && Date.parse(last?.startedAt) ? { at: Date.parse(last.startedAt), title: String(last.title ?? '').trim(), game: last.game?.displayName ?? null } : null,
+    };
+  }
+
+  /** The same channels as list(), each with what it's doing right now, for Watch live; ones Twitch doesn't know are left out. */
+  async function listNow(also) {
+    const { channels } = await list(also);
+    const what = await doing(channels.map((c) => c.login));
+    return { channels: channels.flatMap(({ login, mining }) => (what.get(login) ? [{ login, mining, ...what.get(login) }] : [])) };
+  }
+
   /** What SullyGnome has of a channel so far; a look at it starts bringing it up to date when that's due. */
   async function history(login) {
     await ready;
@@ -574,7 +643,7 @@ export function createStreamerHandler({ directory, channelsFile, sullyGnome = nu
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
     if (path === '/api/streamers') {
       const also = (url?.searchParams.get('also') ?? '').toLowerCase().split(',').filter((l) => LOGIN.test(l)).slice(0, 20);
-      return json(res, 200, await list(also), REVALIDATE);
+      return json(res, 200, await (url?.searchParams.has('now') ? listNow(also) : list(also)), REVALIDATE);
     }
     const wantsHistory = path.endsWith('/history');
     if (wantsHistory) path = path.slice(0, -'/history'.length);
